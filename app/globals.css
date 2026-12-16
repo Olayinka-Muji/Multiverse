@@ -185,3 +185,10 @@ body, header nav, .vhead nav { transition: color .6s ease; }
   .burst span { display: none; }
   .burst { width: 2rem; height: 2rem; justify-content: center; border: 1.5px solid currentColor; border-radius: 50%; }
 }
+
+/* about page */
+.about { min-height: 100dvh; display: flex; flex-direction: column; }
+.about .back { align-self: flex-start; margin-top: auto; }
+.still { margin: auto 0; padding: 4vh 0; font-family: var(--display), Impact, sans-serif; text-transform: uppercase; line-height: 1; font-size: clamp(2.4rem, 9vw, 8rem); max-width: 14ch; animation: wipe 1.2s cubic-bezier(.7,0,.2,1) .2s both; }
+.still em { font-style: normal; color: var(--red); }
+@media (prefers-reduced-motion: reduce) { .still { animation: none; } }

@@ -6,7 +6,7 @@ export default function SiteHeader({ name, text }: { name: string; text?: string
   return (
     <header className="vhead">
       <div>
-        <h1>{first}-<em>{last}</em></h1>
+        <h1>{last ? <>{first}-<em>{last}</em></> : first}</h1>
         {text && <p>{text}</p>}
       </div>
       <nav aria-label="Main">
