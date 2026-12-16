@@ -25,7 +25,7 @@ export default function StarburstToggle() {
   }
 
   return (
-    <button type="button" className="burst" aria-pressed={on} aria-label="Starburst mode" onClick={flip}>
+    <button type="button" className="burst float" aria-pressed={on} aria-label="Starburst mode" title="Starburst mode" onClick={flip}>
       <span className="track" aria-hidden>
         <i className="knob"><svg viewBox="0 0 24 24"><path d="M12 1l2.2 8.8L23 12l-8.8 2.2L12 23l-2.2-8.8L1 12l8.8-2.2z" fill="currentColor" /></svg></i>
       </span>

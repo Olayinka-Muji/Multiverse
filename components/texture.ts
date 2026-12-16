@@ -10,8 +10,9 @@ const mix = (hex: string, to: string, t: number) => {
 // The sun: a flat, smooth disc that always faces the viewer, warm red to yellow.
 export function makeSunDisc() {
   const c = document.createElement("canvas");
-  c.width = c.height = 1024;
+  c.width = c.height = 512;
   const g = c.getContext("2d")!;
+  g.scale(0.5, 0.5);
   g.save(); g.beginPath(); g.arc(512, 512, 480, 0, Math.PI * 2); g.clip();
   const fill = g.createLinearGradient(230, 170, 800, 880);
   fill.addColorStop(0, "#D9261B"); fill.addColorStop(0.45, "#F2862F"); fill.addColorStop(1, "#FFD43B");
@@ -19,10 +20,10 @@ export function makeSunDisc() {
   // a few darker sunspots and fine grain, like the printed poster
   const spot = (x: number, y: number, r: number) => { g.fillStyle = "rgba(120,20,10,.28)"; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
   spot(400, 330, 7); spot(640, 300, 5); spot(300, 560, 6); spot(690, 650, 4); spot(560, 470, 5); spot(430, 720, 4);
-  for (let i = 0; i < 5000; i++) { g.fillStyle = i % 2 ? "rgba(255,240,200,.18)" : "rgba(90,20,10,.14)"; g.fillRect(Math.random() * 1024, Math.random() * 1024, 1.6, 1.6); }
+  for (let i = 0; i < 2500; i++) { g.fillStyle = i % 2 ? "rgba(255,240,200,.18)" : "rgba(90,20,10,.14)"; g.fillRect(Math.random() * 1024, Math.random() * 1024, 2.4, 2.4); }
   g.restore();
   const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace; t.anisotropy = 8;
+  t.colorSpace = SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
 
@@ -39,11 +40,12 @@ export function makeGlow(core: string) {
 }
 
 // Planet surfaces: a smooth two-tone gradient with one faint illustrated motif each.
-export function makeTexture(colour: string, surface: Surface | "sun") {
+export function makeTexture(colour: string, surface: Surface | "sun", k = 2) {
+  // k = detail: 2 gives 1024x512 (plenty for a globe this size), 1 gives 512x256 for phones
   const c = document.createElement("canvas");
-  c.width = 2048; c.height = 1024;
+  c.width = 512 * k; c.height = 256 * k;
   const g = c.getContext("2d")!;
-  g.scale(4, 4);
+  g.scale(k, k);
   const shade = g.createLinearGradient(0, 0, 0, 256);
   shade.addColorStop(0, mix(colour, "#FFFFFF", 0.2)); shade.addColorStop(0.55, colour); shade.addColorStop(1, mix(colour, "#000000", 0.28));
   g.fillStyle = shade; g.fillRect(0, 0, 512, 256);
@@ -79,7 +81,7 @@ export function makeTexture(colour: string, surface: Surface | "sun") {
   // fine paper grain over everything
   for (let i = 0; i < 1500; i++) { g.fillStyle = i % 2 ? "rgba(23,19,16,.10)" : "rgba(255,248,230,.14)"; g.fillRect(r(512), r(256), 1.2, 1.2); }
   const t = new CanvasTexture(c);
-  t.anisotropy = 16;
+  t.anisotropy = 4;
   t.colorSpace = SRGBColorSpace;
   return t;
 }

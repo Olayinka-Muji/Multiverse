@@ -5,7 +5,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { worlds } from "@/data/worlds";
-import StarburstToggle from "./StarburstToggle";
 
 const Scene = dynamic(() => import("./Scene"), { ssr: false });
 
@@ -15,6 +14,7 @@ export default function Universe() {
   const router = useRouter();
   const home = path === "/";
   const [webgl, setWebgl] = useState(false);
+  const [wanted, setWanted] = useState(false); // load the 3D scene only once someone reaches the home page
   const [still, setStill] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -49,6 +49,8 @@ export default function Universe() {
     return () => cancelAnimationFrame(frame);
   }, [cinema]);
 
+  useEffect(() => { if (home) setWanted(true); }, [home]);
+
   useEffect(() => {
     setWebgl(!!document.createElement("canvas").getContext("webgl2"));
     setStill(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -61,6 +63,9 @@ export default function Universe() {
     const measure = () => {
       const head = document.querySelector(".hud header");
       const foot = document.querySelector(".hud .dock");
+      // keep the floating Starburst switch just above the verse menu
+      const strip = foot && foot.getBoundingClientRect().height > 0 ? foot : document.querySelector(".hud .verses");
+      if (strip) document.documentElement.style.setProperty("--dock-lift", `${Math.max(0, Math.round(window.innerHeight - strip.getBoundingClientRect().top))}px`);
       if (window.innerWidth >= 700 || !head || !foot) return setBand(null);
       setBand({ top: Math.round(head.getBoundingClientRect().bottom), bottom: Math.round(window.innerHeight - foot.getBoundingClientRect().top) });
     };
@@ -69,7 +74,7 @@ export default function Universe() {
     window.addEventListener("resize", measure);
     const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     document.querySelectorAll(".hud header, .hud .dock").forEach((n) => watch?.observe(n));
-    return () => { window.removeEventListener("resize", measure); watch?.disconnect(); };
+    return () => { window.removeEventListener("resize", measure); watch?.disconnect(); document.documentElement.style.removeProperty("--dock-lift"); };
   }, [home]);
 
   useEffect(() => {
@@ -105,7 +110,7 @@ export default function Universe() {
   const shown = worlds.find((w) => w.id === active);
   return (
     <>
-      {webgl && (
+      {webgl && wanted && (
         <div className="sky" style={{ visibility: home ? "visible" : "hidden", ...(band ? { top: band.top, bottom: band.bottom } : {}) }} aria-hidden>
           <Scene active={active} selected={selected} still={still} paused={!home} flight={flight}
             onHover={(id) => { if (!(touch && id !== null && id !== "sun")) setActive(id); }} onPick={pick} onSun={() => router.push("/about")} />
@@ -119,7 +124,6 @@ export default function Universe() {
               <p>This is Olayinka’s universe. He’s a creative creator,<br /><Link href="/about">explore his multiverse.</Link></p>
             </div>
             <nav aria-label="Main">
-              <StarburstToggle />
               <Link href="/about">About me</Link>
               <Link href="/contact">Contact</Link>
               <Link href="/contact" className="hire">Hire now</Link>
@@ -129,7 +133,7 @@ export default function Universe() {
             <div className="peek" aria-live="polite">
               {shown ? (
                 <>
-                  <p><strong>{shown.name}</strong>{shown.blurb}</p>
+                  <p><strong>{shown.name}</strong><span>{shown.blurb}</span></p>
                   <button onClick={() => go(shown.id)}>Enter</button>
                 </>
               ) : (

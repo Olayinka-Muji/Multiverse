@@ -69,7 +69,7 @@ function Moon({ w, i, positions, active, selected, still, spin, onHover, onPick 
     g.fillStyle = fade; g.fillRect(0, 0, 128, 128);
     return new CanvasTexture(c);
   }, []);
-  const map = useMemo(() => makeTexture(w.colour, w.surface), [w]);
+  const map = useMemo(() => makeTexture(w.colour, w.surface, tall ? 1 : 2), [w, tall]);
   useFrame((_, delta) => {
     const d = Math.min(delta, 1 / 30); // no jumps after a slow frame
     pace.current = MathUtils.damp(pace.current, selected === w.id ? 0 : active || selected ? 0.1 : 1, 4, d);
@@ -85,13 +85,13 @@ function Moon({ w, i, positions, active, selected, still, spin, onHover, onPick 
   return (
     <>
       <mesh rotation={[-Math.PI / 2 - Math.atan(w.lift), 0, 0]} scale={[rx / w.radius, rz / w.radius, 1]}>
-        <ringGeometry args={[w.radius - 0.006, w.radius + 0.006, 512]} />
+        <ringGeometry args={[w.radius - 0.006, w.radius + 0.006, 256]} />
         <meshBasicMaterial color={dark ? "#E9DFC2" : "#57110B"} transparent opacity={dark ? 0.3 : 0.38} side={2} depthWrite={false} />
       </mesh>
       <group ref={group}>
         <DiscTag id={w.id} r={w.size * (tall ? phoneScale : 1) * 1.1} />
         <sprite scale={w.size * 4.5} raycast={() => null}><spriteMaterial ref={halo} map={glow} transparent opacity={0} depthWrite={false} /></sprite>
-        <mesh ref={body}><sphereGeometry args={[w.size, 96, 96]} /><meshStandardMaterial map={map} roughness={0.95} /></mesh>
+        <mesh ref={body}><sphereGeometry args={[w.size, 64, 48]} /><meshStandardMaterial map={map} roughness={0.95} /></mesh>
         {selected !== w.id && (tall ? active === w.id : !active || active === w.id) && (
           <Label id={w.id} priority={active === w.id ? 3 : 0} text={w.name} sub={!tall && active === w.id ? w.blurb : undefined}
             position={[w.size * (tall ? phoneScale : 1) * 0.8, w.size * 0.5, -w.size * (tall ? phoneScale : 1) * 0.75]} />
@@ -194,7 +194,7 @@ export default function Scene(props: Props) {
   const spin = useRef(0);
   const dark = useStarburst();
   return (
-    <Canvas dpr={[1, 1.75]} onPointerMissed={() => props.onHover(null)} frameloop={props.paused ? "never" : "always"} camera={{ fov: 45, position: [0, 7, 13] }}>
+    <Canvas dpr={[1, 1.5]} gl={{ powerPreference: "high-performance" }} onPointerMissed={() => props.onHover(null)} frameloop={props.paused ? "never" : "always"} camera={{ fov: 45, position: [0, 7, 13] }}>
       <ambientLight intensity={1.35} />
       <directionalLight position={[-6, 9, 7]} intensity={1.7} />
       {!dark && <points><bufferGeometry><bufferAttribute attach="attributes-position" args={[stars, 3]} /></bufferGeometry><pointsMaterial size={0.06} color="#2A211A" transparent opacity={0.5} /></points>}

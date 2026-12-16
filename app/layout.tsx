@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { Sedgwick_Ave_Display } from "next/font/google";
 import localFont from "next/font/local";
 import Starfield from "@/components/Starfield";
+import StarburstToggle from "@/components/StarburstToggle";
 import Universe from "@/components/Universe";
 import "./globals.css";
 
-const display = localFont({ src: "./fonts/Bad_Coma.ttf", variable: "--display" });
+const display = localFont({ src: "./fonts/Bad_Coma.woff2", variable: "--display" });
 const tag = Sedgwick_Ave_Display({ subsets: ["latin"], weight: "400", variable: "--tag" });
 const body = localFont({
-  src: [{ path: "./fonts/Axiforma-Regular.ttf", weight: "400" }, { path: "./fonts/Axiforma-Medium.ttf", weight: "500" }],
+  src: [{ path: "./fonts/Axiforma-Regular.woff2", weight: "400" }, { path: "./fonts/Axiforma-Medium.woff2", weight: "500" }],
   variable: "--body",
 });
 
@@ -21,7 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* remember Starburst mode before the first paint, so the page never flashes light */}
         <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('starburst')==='1')document.documentElement.classList.add('starburst')}catch(e){}" }} />
       </head>
-      <body><Starfield /><Universe />{children}</body>
+      <body><Starfield /><Universe />{children}<StarburstToggle /></body>
     </html>
   );
 }

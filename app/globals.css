@@ -238,3 +238,13 @@ html.starburst .peek button { border-radius: 10px; box-shadow: 0 0 20px rgba(255
 @media (max-width: 900px) { .clip { grid-template-columns: 1fr; gap: 1rem; } }
 html.starburst .clip .screen { box-shadow: 0 0 0 1px var(--glass-line), 0 30px 80px -30px rgba(120,150,255,.45); }
 @media (max-width: 380px) { .vhead nav { gap: .55rem; font-size: .68rem; } .vhead nav .hire { padding: .3rem .45rem; } }
+
+/* Starburst switch: floating in the bottom-right corner on every page */
+.burst.float { position: fixed; z-index: 80; right: max(1.25rem, env(safe-area-inset-right)); bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + var(--dock-lift, 0px));
+  padding: .5rem .85rem .5rem .55rem; border-radius: 99px; font-size: .72rem; letter-spacing: .08em; font-weight: 500; color: var(--maroon);
+  background: rgba(250,248,247,.82); border: 1px solid color-mix(in srgb, var(--maroon) 22%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 10px 30px -12px rgba(60,10,5,.35); transition: bottom .4s cubic-bezier(.2,.8,.2,1), transform .25s ease, box-shadow .25s ease, background .4s, color .4s; animation: rise .7s ease .8s both; }
+.burst.float:hover { transform: translateY(-2px); box-shadow: 0 14px 34px -12px rgba(60,10,5,.45); }
+html.starburst .burst.float { color: #fff; background: rgba(10,14,40,.6); border-color: rgba(185,168,255,.35); box-shadow: 0 0 28px rgba(138,108,255,.35); }
+html.cinema .burst.float { opacity: 0; pointer-events: none; }
+@media (max-width: 700px) { .burst.float { padding: .45rem; } .burst.float .burst-label { display: none; } }

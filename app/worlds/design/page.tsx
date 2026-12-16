@@ -1,16 +1,16 @@
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
-import { categories } from "@/data/posters";
+import { categories, thumb } from "@/data/posters";
 
 const cards = [
-  { title: "The Posters", href: "/worlds/design/posters", tiles: categories.flatMap((c) => c.items.slice(0, 2).map((p) => p.src)).slice(0, 7) },
+  { title: "The Posters", href: "/worlds/design/posters", tiles: categories.flatMap((c) => c.items.slice(0, 2).map((p) => thumb(p.src))).slice(0, 7) },
   { title: "The Brand Identity", href: "/worlds/design/brand-identity", tiles: [] as string[] },
 ];
 
 export default function DesignVerse() {
   return (
     <main className="verse">
-      <SiteHeader name="Design-verse" text="In this universe, Olayinka created exceptional designs." />
+      <SiteHeader name="Graphics" text="In this universe, Olayinka created exceptional designs." />
       <div className="cards">
         {cards.map((c) => (
           <section key={c.title} className="card" data-flip={c.title.includes("Brand")}>

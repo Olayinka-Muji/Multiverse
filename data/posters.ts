@@ -1,4 +1,9 @@
 export type Poster = { src: string; alt: string };
+
+// Light versions made from each original: a small one for grids, a sharp one for the viewer.
+// After adding a new poster, run `node scripts/shrink-images.mjs` to make them.
+export const thumb = (src: string) => src.replace(/^\/(.*)\.(jpe?g|png)$/i, "/thumbs/$1.webp");
+export const full = (src: string) => src.replace(/^\/(.*)\.(jpe?g|png)$/i, "/full/$1.webp");
 export type Category = { id: string; name: string; note: string; items: Poster[] };
 
 // Add a category or a poster here and the Posters page, filters and previews update.

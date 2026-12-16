@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import type { Category } from "@/data/posters";
+import { full, thumb, type Category } from "@/data/posters";
 
 export default function PosterGallery({ categories }: { categories: Category[] }) {
   const [active, setActive] = useState("all");
@@ -17,6 +17,8 @@ export default function PosterGallery({ categories }: { categories: Category[] }
       if (e.key === "ArrowLeft") setOpen((o) => (o ? { ...o, i: (o.i - 1 + o.list.length) % o.list.length } : o));
     };
     window.addEventListener("keydown", key);
+    // fetch the next and previous posters in the background so arrows feel instant
+    for (const n of [1, -1]) { const img = new Image(); img.src = full(open.list[(open.i + n + open.list.length) % open.list.length].src); }
     return () => window.removeEventListener("keydown", key);
   }, [open]);
 
@@ -33,7 +35,7 @@ export default function PosterGallery({ categories }: { categories: Category[] }
           <div className="masonry">
             {c.items.map((p, i) => (
               <figure key={p.src} style={{ animationDelay: `${i * 0.07}s` }} onClick={() => setOpen({ list: c.items, i })}>
-                <img src={p.src} alt={p.alt} loading={i > 3 ? "lazy" : "eager"} />
+                <img src={thumb(p.src)} alt={p.alt} loading={i > 3 ? "lazy" : "eager"} decoding="async" />
               </figure>
             ))}
           </div>
@@ -41,7 +43,7 @@ export default function PosterGallery({ categories }: { categories: Category[] }
       ))}
       {open && (
         <div className="lightbox" role="dialog" aria-modal="true" aria-label="Poster viewer" onClick={() => setOpen(null)}>
-          <img src={open.list[open.i].src} alt={open.list[open.i].alt}
+          <img src={full(open.list[open.i].src)} alt={open.list[open.i].alt}
             onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
             onTouchEnd={(e) => { const d = e.changedTouches[0].clientX - touch.current; if (Math.abs(d) > 40) step(d < 0 ? 1 : -1); }} />
           <button className="lb-close" aria-label="Close">Close</button>
