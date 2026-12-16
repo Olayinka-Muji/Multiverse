@@ -29,7 +29,7 @@ function Sun({ still, active, onSun, onHover }: Pick<Props, "still" | "active" |
       onClick={(e) => { e.stopPropagation(); if (e.delta < 6) onSun(); }}
       onPointerOver={(e) => { e.stopPropagation(); onHover("sun"); document.body.style.cursor = "pointer"; }}
       onPointerOut={() => { onHover(null); document.body.style.cursor = ""; }}>
-      {(!active || active === "sun") && <Label text="Olayinka" sub={active === "sun" ? "The sun behind it all. Tap to meet him." : undefined} position={[1.5, 0.3, tall ? -1.1 : 1.3]} />}
+      {(!active || active === "sun") && <Label id="sun" priority={active === "sun" ? 3 : 1} text="Olayinka" sub={active === "sun" ? "The sun behind it all. Tap to meet him." : undefined} position={[1.5, 0.3, tall ? -1.1 : 1.3]} />}
       <sprite scale={dark ? 8 : 6.2} raycast={() => null}><spriteMaterial map={glow} transparent depthWrite={false} /></sprite>
       <sprite scale={3.05}><spriteMaterial map={disc} transparent /></sprite>
       <mesh ref={shell} raycast={() => null}><icosahedronGeometry args={[1.95, 2]} /><meshBasicMaterial color={dark ? "#FFD9B0" : "#57110B"} wireframe transparent opacity={dark ? 0.2 : 0.14} depthWrite={false} /></mesh>
@@ -84,7 +84,7 @@ function Moon({ w, i, positions, active, selected, still, spin, onHover, onPick 
         <sprite scale={w.size * 4.5} raycast={() => null}><spriteMaterial ref={halo} map={glow} transparent opacity={0} depthWrite={false} /></sprite>
         <mesh ref={body}><sphereGeometry args={[w.size, 96, 96]} /><meshStandardMaterial map={map} roughness={0.95} /></mesh>
         {selected !== w.id && (tall ? active === w.id : !active || active === w.id) && (
-          <Label text={w.name} sub={!tall && active === w.id ? w.blurb : undefined}
+          <Label id={w.id} priority={active === w.id ? 3 : 0} text={w.name} sub={!tall && active === w.id ? w.blurb : undefined}
             position={[w.size * (tall ? phoneScale : 1) * 0.8, w.size * 0.5, -w.size * (tall ? phoneScale : 1) * 0.75]} />
         )}
         {/* invisible, larger target so moving moons are easy to hit */}

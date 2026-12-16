@@ -1,11 +1,19 @@
 "use client";
 import { useFrame, useThree } from "@react-three/fiber";
+import { MathUtils, Sprite, SpriteMaterial } from "three";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStarburst } from "./useStarburst";
 import { CanvasTexture, Group, SRGBColorSpace, Vector2, Vector3 } from "three";
 
 // Small caption with a hairline leader, anchored at the planet and always the same size on screen.
-export function Label({ text, sub, position }: { text: string; sub?: string; colour?: string; position: [number, number, number] }) {
+type Box = { x0: number; y0: number; x1: number; y1: number; rank: number };
+const boxes = new Map<string, Box>(); // where every caption sits on screen this frame
+
+// Captions never sit on top of each other: of two that collide, the one nearer the viewer stays, the other fades out.
+export function Label({ text, sub, position, id, priority = 0 }: { text: string; sub?: string; colour?: string; position: [number, number, number]; id: string; priority?: number }) {
+  const spr = useRef<Sprite>(null);
+  const mat = useRef<SpriteMaterial>(null);
+  const metrics = useRef({ w: 100, top: 40, base: 104 });
   const family = typeof document === "undefined" ? "sans-serif" : getComputedStyle(document.body).fontFamily;
   const [ready, setReady] = useState(false);
   const dark = useStarburst();
@@ -24,6 +32,7 @@ export function Label({ text, sub, position }: { text: string; sub?: string; col
     const w2 = sub ? g.measureText(sub).width : 0;
     const w = Math.max(w1, w2) + 18;
     const base = 104; // the hairline sits on the bottom edge
+    metrics.current = { w, top: (sub ? base - 38 : base - 10) - 27, base };
     // a soft plate keeps the red readable over orbits and other globes
     const top = (sub ? base - 38 : base - 10) - 27;
     g.fillStyle = plate; g.beginPath(); g.roundRect(0, top, w + 6, base + 7 - top, 3); g.fill();
@@ -41,9 +50,27 @@ export function Label({ text, sub, position }: { text: string; sub?: string; col
   }, [text, sub, family, ready, dark]);
   const size = 2.5; // caption size: raise to make every globe caption bigger
   const k = useThree((state) => (state.size.width < 700 ? 41 / (state.size.height * 0.0328 * size) : 1));
+  const v = useMemo(() => new Vector3(), []);
+  useEffect(() => () => { boxes.delete(id); }, [id]);
+  useFrame((state, d) => {
+    const sp = spr.current, m = mat.current;
+    if (!sp || !m) return;
+    const { camera, size: sz } = state;
+    sp.getWorldPosition(v);
+    const dist = v.distanceTo(camera.position);
+    v.project(camera);
+    const H = sz.height, hp = sp.scale.y * H * 0.828, wp = sp.scale.x * H * 0.828;
+    const ax = (v.x * 0.5 + 0.5) * sz.width, ay = (-v.y * 0.5 + 0.5) * H;
+    const yTop = ay + 0.03 * hp - hp, { w, top, base } = metrics.current;
+    const me: Box = { x0: ax, x1: ax + ((w + 6) / 512) * wp, y0: yTop + (top / 112) * hp, y1: yTop + ((base + 7) / 112) * hp, rank: priority * 1000 - dist };
+    boxes.set(id, me);
+    let hidden = false;
+    boxes.forEach((o, k) => { if (k !== id && o.rank > me.rank && o.x0 < me.x1 + 4 && o.x1 > me.x0 - 4 && o.y0 < me.y1 + 3 && o.y1 > me.y0 - 3) hidden = true; });
+    m.opacity = MathUtils.damp(m.opacity, hidden ? 0 : 1, 10, Math.min(d, 1 / 30));
+  });
   return (
-    <sprite position={position} center={new Vector2(0, 0.03)} scale={[0.15 * k * size, 0.0328 * k * size, 1]} renderOrder={10} raycast={() => null}>
-      <spriteMaterial map={map} sizeAttenuation={false} depthTest={false} transparent />
+    <sprite ref={spr} position={position} center={new Vector2(0, 0.03)} scale={[0.15 * k * size, 0.0328 * k * size, 1]} renderOrder={10} raycast={() => null}>
+      <spriteMaterial ref={mat} map={map} sizeAttenuation={false} depthTest={false} transparent />
     </sprite>
   );
 }
