@@ -1,13 +1,30 @@
 "use client";
 import { useFrame, useThree } from "@react-three/fiber";
-import { MathUtils, Sprite, SpriteMaterial } from "three";
+import { MathUtils, Object3D, PerspectiveCamera, Sprite, SpriteMaterial } from "three";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStarburst } from "./useStarburst";
 import { CanvasTexture, Group, SRGBColorSpace, Vector2, Vector3 } from "three";
 
 // Small caption with a hairline leader, anchored at the planet and always the same size on screen.
 type Box = { x0: number; y0: number; x1: number; y1: number; rank: number };
+const discs = new Map<string, { x: number; y: number; r: number }>(); // globes and sun on screen
 const boxes = new Map<string, Box>(); // where every caption sits on screen this frame
+
+// Tell the captions where a globe is on screen (r = its world radius).
+export function useDisc(id: string, ref: { current: Object3D | null }, radius: number) {
+  const v = useMemo(() => new Vector3(), []);
+  useEffect(() => () => { discs.delete(id); }, [id]);
+  useFrame((state) => {
+    const o = ref.current; if (!o) return;
+    const { camera, size: sz } = state;
+    o.getWorldPosition(v);
+    const dist = v.distanceTo(camera.position);
+    const fov = (camera as PerspectiveCamera).fov ?? 45;
+    const r = (radius / (dist * Math.tan((fov * Math.PI) / 360))) * (sz.height / 2);
+    v.project(camera);
+    discs.set(id, { x: (v.x * 0.5 + 0.5) * sz.width, y: (-v.y * 0.5 + 0.5) * sz.height, r });
+  });
+}
 
 // Captions never sit on top of each other: of two that collide, the one nearer the viewer stays, the other fades out.
 export function Label({ text, sub, position, id, priority = 0 }: { text: string; sub?: string; colour?: string; position: [number, number, number]; id: string; priority?: number }) {
@@ -65,8 +82,13 @@ export function Label({ text, sub, position, id, priority = 0 }: { text: string;
     const me: Box = { x0: ax, x1: ax + ((w + 6) / 512) * wp, y0: yTop + (top / 112) * hp, y1: yTop + ((base + 7) / 112) * hp, rank: priority * 1000 - dist };
     boxes.set(id, me);
     let hidden = false;
-    boxes.forEach((o, k) => { if (k !== id && o.rank > me.rank && o.x0 < me.x1 + 4 && o.x1 > me.x0 - 4 && o.y0 < me.y1 + 3 && o.y1 > me.y0 - 3) hidden = true; });
-    m.opacity = MathUtils.damp(m.opacity, hidden ? 0 : 1, 10, Math.min(d, 1 / 30));
+    boxes.forEach((o, k) => { if (k !== id && o.rank > me.rank && o.x0 < me.x1 + 10 && o.x1 > me.x0 - 10 && o.y0 < me.y1 + 8 && o.y1 > me.y0 - 8) hidden = true; });
+    discs.forEach((c, k) => {
+      if (k === id) return;
+      const nx = Math.max(me.x0 - 3, Math.min(c.x, me.x1 + 3)), ny = Math.max(me.y0 - 3, Math.min(c.y, me.y1 + 3));
+      if ((nx - c.x) ** 2 + (ny - c.y) ** 2 < (c.r + 2) ** 2) hidden = true;
+    });
+    m.opacity = MathUtils.damp(m.opacity, hidden ? 0 : 1, hidden ? 40 : 12, Math.min(d, 1 / 30));
   });
   return (
     <sprite ref={spr} position={position} center={new Vector2(0, 0.03)} scale={[0.15 * k * size, 0.0328 * k * size, 1]} renderOrder={10} raycast={() => null}>

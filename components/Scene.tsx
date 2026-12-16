@@ -5,7 +5,7 @@ import { CanvasTexture, Group, MathUtils, Mesh, PerspectiveCamera, SpriteMateria
 import { worlds, type World } from "@/data/worlds";
 import { makeGlow, makeSunDisc, makeTexture } from "./texture";
 import { useStarburst } from "./useStarburst";
-import { Label, Ships } from "./Extras";
+import { Label, Ships, useDisc } from "./Extras";
 
 type Props = {
   active: string | null; selected: string | null; still: boolean; paused: boolean;
@@ -24,8 +24,10 @@ function Sun({ still, active, onSun, onHover }: Pick<Props, "still" | "active" |
   const glow = useMemo(() => makeGlow(dark ? "rgba(255,196,80,.85)" : "rgba(255,190,60,.55)"), [dark]);
   useFrame((_, d) => { if (!still && shell.current) { shell.current.rotation.y -= d * 0.05; shell.current.rotation.x += d * 0.02; } });
   const tall = useThree((state) => state.size.width < 700);
+  const me = useRef<Group>(null);
+  useDisc("sun", me, tall ? 1.25 : 1.5);
   return (
-    <group scale={tall ? 0.85 : 1}
+    <group ref={me} scale={tall ? 0.85 : 1}
       onClick={(e) => { e.stopPropagation(); if (e.delta < 6) onSun(); }}
       onPointerOver={(e) => { e.stopPropagation(); onHover("sun"); document.body.style.cursor = "pointer"; }}
       onPointerOut={() => { onHover(null); document.body.style.cursor = ""; }}>
@@ -37,6 +39,12 @@ function Sun({ still, active, onSun, onHover }: Pick<Props, "still" | "active" |
       <pointLight intensity={40} color="#FFE3A3" />
     </group>
   );
+}
+
+function DiscTag({ id, r }: { id: string; r: number }) {
+  const g = useRef<Group>(null);
+  useDisc(id, g, r);
+  return <group ref={g} />;
 }
 
 function Moon({ w, i, positions, active, selected, still, spin, onHover, onPick }: Props & {
@@ -81,6 +89,7 @@ function Moon({ w, i, positions, active, selected, still, spin, onHover, onPick 
         <meshBasicMaterial color={dark ? "#E9DFC2" : "#57110B"} transparent opacity={dark ? 0.3 : 0.38} side={2} depthWrite={false} />
       </mesh>
       <group ref={group}>
+        <DiscTag id={w.id} r={w.size * (tall ? phoneScale : 1) * 1.1} />
         <sprite scale={w.size * 4.5} raycast={() => null}><spriteMaterial ref={halo} map={glow} transparent opacity={0} depthWrite={false} /></sprite>
         <mesh ref={body}><sphereGeometry args={[w.size, 96, 96]} /><meshStandardMaterial map={map} roughness={0.95} /></mesh>
         {selected !== w.id && (tall ? active === w.id : !active || active === w.id) && (
