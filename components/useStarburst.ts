@@ -13,5 +13,8 @@ export const useStarburst = () =>
 
 export function setStarburst(on: boolean) {
   document.documentElement.classList.toggle("starburst", on);
+  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!meta) { meta = document.createElement("meta"); meta.name = "theme-color"; document.head.appendChild(meta); }
+  meta.content = on ? "#02050f" : "#F1EFEF"; // colours the phone browser bar to match
   try { localStorage.setItem("starburst", on ? "1" : "0"); } catch { /* private mode: just don't remember it */ }
 }

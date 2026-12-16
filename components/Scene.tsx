@@ -70,7 +70,7 @@ function Moon({ w, i, positions, active, selected, still, spin, onHover, onPick 
     const x = Math.cos(angle.current) * rx, z = Math.sin(angle.current) * rz;
     group.current!.position.set(x, z * w.lift, z);
     positions.set(w.id, group.current!.position);
-    halo.current!.opacity = MathUtils.damp(halo.current!.opacity, active === w.id ? 1 : 0, 8, d);
+    halo.current!.opacity = MathUtils.damp(halo.current!.opacity, active === w.id ? 1 : dark ? 0.3 : 0, 8, d);
     if (!still) body.current!.rotation.y += d * 0.25;
     body.current!.scale.setScalar(MathUtils.damp(body.current!.scale.x, (active === w.id ? 1.25 : 1) * (tall ? phoneScale : 1), 7, d));
   });
