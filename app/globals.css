@@ -157,11 +157,12 @@ html.cinema .verse * { animation-play-state: paused !important; }
   header p { font-size: .84rem; margin-top: .55rem; line-height: 1.35; }
   .sky { inset: 13rem 0 9rem; }
   .dock { display: block; pointer-events: auto; }
-  .peek { display: flex; align-items: center; justify-content: space-between; gap: .8rem; height: 3.6rem; overflow: hidden; margin: 0 1.25rem .55rem; padding: .35rem 0 .55rem; border-bottom: 1px solid color-mix(in srgb, var(--ink) 15%, transparent); }
-  .peek p { font-size: .8rem; line-height: 1.3; }
-  .peek strong { display: block; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--red); }
-  .peek .hint { opacity: .65; }
-  .peek button { flex: none; background: var(--ink); color: var(--on-ink); padding: .55rem .9rem; text-transform: uppercase; font-size: .75rem; font-weight: 500; animation: rise .35s ease both; }
+  .peek { display: flex; align-items: center; justify-content: space-between; gap: .7rem; height: 3rem; box-sizing: border-box; overflow: hidden; margin: 0 1.25rem .6rem; padding: 0 .45rem 0 .9rem; border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); border-radius: 14px; }
+  .peek p { font-size: .76rem; line-height: 1.25; min-width: 0; }
+  .peek strong { display: block; font-size: .68rem; letter-spacing: .07em; text-transform: uppercase; color: var(--red); margin-bottom: .1rem; }
+  .peek p span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .8; }
+  .peek .hint { opacity: .7; width: 100%; text-align: center; font-size: .74rem; letter-spacing: .01em; }
+  .peek button { flex: none; background: var(--ink); color: var(--on-ink); height: 2.1rem; padding: 0 1rem; border-radius: 10px; text-transform: uppercase; font-size: .7rem; letter-spacing: .06em; font-weight: 500; animation: rise .35s ease both; }
   .verses { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); justify-content: start; gap: .5rem; padding: 0 1.25rem .1rem; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity;
     -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); font-size: .72rem; pointer-events: auto; }
   .verses::-webkit-scrollbar { display: none; }
@@ -215,11 +216,24 @@ html.starburst .back { border-radius: 99px; padding: .55rem 1rem; box-shadow: 0 
 html.starburst .masonry figure { box-shadow: 0 14px 40px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.1); }
 html.starburst .cat h3 span { text-shadow: 0 0 22px rgba(255,74,58,.5); }
 html.starburst .caption, html.starburst .peek .hint { opacity: .85; }
-html.starburst .peek { border-radius: 16px; padding: .4rem 1rem; box-sizing: border-box; }
-html.starburst .peek button { border-radius: 99px; box-shadow: 0 0 20px rgba(255,255,255,.3); }
+html.starburst .peek { border-radius: 14px; }
+html.starburst .peek button { border-radius: 10px; box-shadow: 0 0 20px rgba(255,255,255,.3); }
 @media (max-width: 700px) {
   .burst-label { display: none; }
   html.starburst .verses { flex-wrap: initial; }
   html.starburst .verses button { border-radius: 14px; padding: 0 .9rem; font-size: .72rem; }
 }
 @media (prefers-reduced-motion: reduce) { .stars-bg, .stars-fx { transform: none; transition: opacity .3s; } }
+
+/* Motion: reels */
+.clips { display: grid; gap: 3rem; }
+.clip { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: 2rem; align-items: end; animation: rise .7s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * .12s + .2s); }
+.clip .screen { position: relative; background: #000; border-radius: 6px; overflow: hidden; box-shadow: 0 30px 60px -30px rgba(0,0,0,.45); }
+.clip video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; }
+.clip .credits { display: flex; gap: 1rem; padding-bottom: .4rem; border-bottom: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); }
+.clip .no { font-family: var(--display), sans-serif; font-size: 2.4rem; line-height: 1; color: var(--red); }
+.clip h2 { font-family: var(--display), sans-serif; font-size: clamp(1.6rem, 2.4vw, 2.2rem); line-height: 1; text-transform: uppercase; margin-bottom: .6rem; }
+.clip p { font-size: .9rem; line-height: 1.45; margin-bottom: .4rem; opacity: .85; }
+.clip strong { color: var(--red); font-weight: 500; }
+@media (max-width: 900px) { .clip { grid-template-columns: 1fr; gap: 1rem; } }
+html.starburst .clip .screen { box-shadow: 0 0 0 1px var(--glass-line), 0 30px 80px -30px rgba(120,150,255,.45); }

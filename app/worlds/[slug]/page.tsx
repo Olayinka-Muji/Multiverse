@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader";
 import { worlds } from "@/data/worlds";
 
-export const generateStaticParams = () => worlds.filter((w) => w.id !== "design").map((w) => ({ slug: w.id }));
+export const generateStaticParams = () => worlds.filter((w) => w.id !== "design" && w.id !== "motion").map((w) => ({ slug: w.id }));
 
 export default async function WorldPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
