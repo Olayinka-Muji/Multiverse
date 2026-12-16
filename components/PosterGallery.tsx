@@ -1,0 +1,59 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import type { Category } from "@/data/posters";
+
+export default function PosterGallery({ categories }: { categories: Category[] }) {
+  const [active, setActive] = useState("all");
+  const [open, setOpen] = useState<null | { list: { src: string; alt: string }[]; i: number }>(null);
+  const touch = useRef(0);
+  const step = (n: number) => setOpen((o) => (o ? { ...o, i: (o.i + n + o.list.length) % o.list.length } : o));
+  const shown = active === "all" ? categories : categories.filter((c) => c.id === active);
+
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(null);
+      if (e.key === "ArrowRight") setOpen((o) => (o ? { ...o, i: (o.i + 1) % o.list.length } : o));
+      if (e.key === "ArrowLeft") setOpen((o) => (o ? { ...o, i: (o.i - 1 + o.list.length) % o.list.length } : o));
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [open]);
+
+  return (
+    <>
+      <div className="chips" role="group" aria-label="Poster categories">
+        {[{ id: "all", name: "All" }, ...categories].map((c) => (
+          <button key={c.id} className="chip" aria-pressed={active === c.id} onClick={() => setActive(c.id)}>{c.name}</button>
+        ))}
+      </div>
+      {shown.map((c) => (
+        <section key={c.id + active} className="cat">
+          <h3><span>{c.name}</span><small>{c.note} · {c.items.length}</small></h3>
+          <div className="masonry">
+            {c.items.map((p, i) => (
+              <figure key={p.src} style={{ animationDelay: `${i * 0.07}s` }} onClick={() => setOpen({ list: c.items, i })}>
+                <img src={p.src} alt={p.alt} loading={i > 3 ? "lazy" : "eager"} />
+              </figure>
+            ))}
+          </div>
+        </section>
+      ))}
+      {open && (
+        <div className="lightbox" role="dialog" aria-modal="true" aria-label="Poster viewer" onClick={() => setOpen(null)}>
+          <img src={open.list[open.i].src} alt={open.list[open.i].alt}
+            onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
+            onTouchEnd={(e) => { const d = e.changedTouches[0].clientX - touch.current; if (Math.abs(d) > 40) step(d < 0 ? 1 : -1); }} />
+          <button className="lb-close" aria-label="Close">Close</button>
+          {open.list.length > 1 && (
+            <>
+              <button className="lb-nav prev" aria-label="Previous" onClick={(e) => { e.stopPropagation(); step(-1); }}>←</button>
+              <button className="lb-nav next" aria-label="Next" onClick={(e) => { e.stopPropagation(); step(1); }}>→</button>
+              <span className="lb-count">{open.i + 1} / {open.list.length}</span>
+            </>
+          )}
+        </div>
+      )}
+    </>
+  );
+}

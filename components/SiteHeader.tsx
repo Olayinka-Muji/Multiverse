@@ -1,0 +1,19 @@
+import Link from "next/link";
+
+// Title and top menu shared by the verse pages.
+export default function SiteHeader({ name, text }: { name: string; text?: string }) {
+  const [first, last] = name.split("-");
+  return (
+    <header className="vhead">
+      <div>
+        <h1>{first}-<em>{last}</em></h1>
+        {text && <p>{text}</p>}
+      </div>
+      <nav aria-label="Main">
+        <a href="/about">About me</a>
+        <a href="/contact">Contact</a>
+        <a href="/contact" className="hire">Hire now</a>
+      </nav>
+    </header>
+  );
+}
