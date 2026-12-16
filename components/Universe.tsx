@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { worlds } from "@/data/worlds";
+import StarburstToggle from "./StarburstToggle";
 
 const Scene = dynamic(() => import("./Scene"), { ssr: false });
 
@@ -118,6 +119,7 @@ export default function Universe() {
               <p>This is Olayinka’s universe. He’s a creative creator,<br /><Link href="/about">explore his multiverse.</Link></p>
             </div>
             <nav aria-label="Main">
+              <StarburstToggle />
               <Link href="/about">About me</Link>
               <Link href="/contact">Contact</Link>
               <Link href="/contact" className="hire">Hire now</Link>

@@ -1,12 +1,15 @@
 "use client";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useStarburst } from "./useStarburst";
 import { CanvasTexture, Group, SRGBColorSpace, Vector2, Vector3 } from "three";
 
 // Small caption with a hairline leader, anchored at the planet and always the same size on screen.
 export function Label({ text, sub, position }: { text: string; sub?: string; colour?: string; position: [number, number, number] }) {
   const family = typeof document === "undefined" ? "sans-serif" : getComputedStyle(document.body).fontFamily;
   const [ready, setReady] = useState(false);
+  const dark = useStarburst();
+  const ink = dark ? "#F2EEE4" : "#171310";
   useEffect(() => { document.fonts?.load(`500 26px ${family}`).then(() => setReady(true)); }, [family]);
   const map = useMemo(() => {
     const c = document.createElement("canvas");
@@ -20,17 +23,17 @@ export function Label({ text, sub, position }: { text: string; sub?: string; col
     const w2 = sub ? g.measureText(sub).width : 0;
     const w = Math.max(w1, w2) + 18;
     const base = 104; // the hairline sits on the bottom edge
-    g.fillStyle = "#171310";
+    g.fillStyle = ink;
     g.font = `500 26px ${family}`; g.fillText(text, 10, sub ? base - 34 : base - 10);
-    if (sub) { g.font = `400 17px ${family}`; g.fillStyle = "rgba(23,19,16,.72)"; g.fillText(sub, 10, base - 10); }
-    g.strokeStyle = "#171310"; g.lineWidth = 1.2;
+    if (sub) { g.font = `400 17px ${family}`; g.fillStyle = dark ? "rgba(242,238,228,.75)" : "rgba(23,19,16,.72)"; g.fillText(sub, 10, base - 10); }
+    g.strokeStyle = ink; g.lineWidth = 1.2;
     g.beginPath(); g.moveTo(1, base); g.lineTo(w, base); g.stroke();
-    g.fillStyle = "#171310"; g.beginPath(); g.arc(2, base, 2.6, 0, 7); g.fill();
+    g.fillStyle = ink; g.beginPath(); g.arc(2, base, 2.6, 0, 7); g.fill();
     const t = new CanvasTexture(c);
     t.colorSpace = SRGBColorSpace; t.anisotropy = 8;
     return t;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text, sub, family, ready]);
+  }, [text, sub, family, ready, dark]);
   const k = useThree((state) => (state.size.width < 700 ? 15 / (state.size.height * 0.0328 * 0.95) : 1));
   return (
     <sprite position={position} center={new Vector2(0, 0.03)} scale={[0.15 * k * 0.95, 0.0328 * k * 0.95, 1]} renderOrder={10} raycast={() => null}>
@@ -46,6 +49,7 @@ const routes = [
 ];
 
 function Ship({ route, still }: { route: (typeof routes)[number]; still: boolean }) {
+  const dark = useStarburst();
   const ref = useRef<Group>(null);
   const t = useRef(route.start);
   const next = useMemo(() => new Vector3(), []);
@@ -58,9 +62,9 @@ function Ship({ route, still }: { route: (typeof routes)[number]; still: boolean
   });
   return (
     <group ref={ref} scale={0.8}>
-      <mesh rotation={[Math.PI / 2, 0, 0]}><coneGeometry args={[0.11, 0.5, 8]} /><meshStandardMaterial color="#2A211A" metalness={0.5} roughness={0.35} /></mesh>
+      <mesh rotation={[Math.PI / 2, 0, 0]}><coneGeometry args={[0.11, 0.5, 8]} /><meshStandardMaterial color={dark ? "#E9DFC2" : "#2A211A"} metalness={0.5} roughness={0.35} /></mesh>
       <mesh position={[0, 0, -0.13]}><boxGeometry args={[0.55, 0.02, 0.14]} /><meshStandardMaterial color={route.colour} /></mesh>
-      <mesh position={[0, 0, -0.65]} rotation={[-Math.PI / 2, 0, 0]}><coneGeometry args={[0.06, 0.75, 8, 1, true]} /><meshBasicMaterial color={route.colour} transparent opacity={0.5} depthWrite={false} /></mesh>
+      <mesh position={[0, 0, -0.65]} rotation={[-Math.PI / 2, 0, 0]}><coneGeometry args={[0.06, 0.75, 8, 1, true]} /><meshBasicMaterial color={dark ? "#FFD27A" : route.colour} transparent opacity={0.5} depthWrite={false} /></mesh>
     </group>
   );
 }

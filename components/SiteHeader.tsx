@@ -1,4 +1,4 @@
-import Link from "next/link";
+import StarburstToggle from "./StarburstToggle";
 
 // Title and top menu shared by the verse pages.
 export default function SiteHeader({ name, text }: { name: string; text?: string }) {
@@ -10,6 +10,7 @@ export default function SiteHeader({ name, text }: { name: string; text?: string
         {text && <p>{text}</p>}
       </div>
       <nav aria-label="Main">
+        <StarburstToggle />
         <a href="/about">About me</a>
         <a href="/contact">Contact</a>
         <a href="/contact" className="hire">Hire now</a>

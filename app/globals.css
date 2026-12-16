@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-:root { --ink: #0a0a0a; --red: #A00000; --maroon: #57110B; }
+:root { --ink: #0a0a0a; --on-ink: #fff; --red: #A00000; --maroon: #57110B; }
 body { color: var(--ink); font-family: var(--body), system-ui, sans-serif; background-color: #F1EFEF;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E"),
     radial-gradient(ellipse at 100% 0, #57110b55, transparent 45%), radial-gradient(ellipse at 100% 100%, #57110b55, transparent 40%), radial-gradient(ellipse at 0 45%, #57110b40, transparent 40%);
@@ -14,10 +14,10 @@ h1 em { font-style: normal; color: var(--red); }
   padding: max(2.5rem, env(safe-area-inset-top)) 4vw max(2.5rem, env(safe-area-inset-bottom)); }
 header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
 header p { margin-top: 1rem; }
-header a, .verses button { pointer-events: auto; }
+header a, .verses button, .burst { pointer-events: auto; }
 header p a { color: var(--red); }
 header nav { display: flex; align-items: center; gap: 1.5rem; text-transform: uppercase; color: var(--maroon); white-space: nowrap; }
-.hire { background: var(--ink); color: #fff; padding: .35rem .6rem; }
+.hire { background: var(--ink); color: var(--on-ink); padding: .35rem .6rem; }
 .verses { display: flex; justify-content: space-between; text-transform: uppercase; font-size: 1.25rem; }
 .verses button { cursor: pointer; text-transform: uppercase; }
 .verses button[data-on="true"], .verses button:focus-visible { color: var(--red); }
@@ -51,7 +51,7 @@ header nav, .verses { font-weight: 500; }
 .tiles img { object-fit: cover; box-shadow: none; margin: 0; background: #5a0000; }
 .explore { position: absolute; right: 2rem; bottom: 1.6rem; background: #A00000; color: #fff; padding: .55rem .8rem; font-size: 1.4rem; text-transform: uppercase; text-decoration: none; transition: background .3s; }
 .explore:hover { background: #000; }
-.back { display: inline-block; margin-top: 2rem; background: #000; color: #fff; padding: .45rem .6rem; text-transform: uppercase; text-decoration: none; }
+.back { display: inline-block; margin-top: 2rem; background: var(--ink); color: var(--on-ink); padding: .45rem .6rem; text-transform: uppercase; text-decoration: none; }
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 1.5rem; }
 .gallery img { width: 100%; box-shadow: 0 10px 28px #0004; }
 .sub { margin: 3rem 0 1rem; font-size: 1.4rem; }
@@ -157,14 +157,31 @@ html.cinema .verse * { animation-play-state: paused !important; }
   header p { font-size: .84rem; margin-top: .55rem; line-height: 1.35; }
   .sky { inset: 13rem 0 9rem; }
   .dock { display: block; pointer-events: auto; }
-  .peek { display: flex; align-items: center; justify-content: space-between; gap: .8rem; height: 3.6rem; overflow: hidden; margin: 0 1.25rem .55rem; padding: .35rem 0 .55rem; border-bottom: 1px solid #0a0a0a22; }
+  .peek { display: flex; align-items: center; justify-content: space-between; gap: .8rem; height: 3.6rem; overflow: hidden; margin: 0 1.25rem .55rem; padding: .35rem 0 .55rem; border-bottom: 1px solid color-mix(in srgb, var(--ink) 15%, transparent); }
   .peek p { font-size: .8rem; line-height: 1.3; }
   .peek strong { display: block; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--red); }
   .peek .hint { opacity: .65; }
-  .peek button { flex: none; background: var(--ink); color: #fff; padding: .55rem .9rem; text-transform: uppercase; font-size: .75rem; font-weight: 500; animation: rise .35s ease both; }
+  .peek button { flex: none; background: var(--ink); color: var(--on-ink); padding: .55rem .9rem; text-transform: uppercase; font-size: .75rem; font-weight: 500; animation: rise .35s ease both; }
   .verses { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); justify-content: start; gap: .5rem; padding: 0 1.25rem .1rem; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity;
     -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); font-size: .72rem; pointer-events: auto; }
   .verses::-webkit-scrollbar { display: none; }
-  .verses button { min-height: 2.6rem; padding: 0 .9rem; border: 1.5px solid #0a0a0a55; text-align: left; white-space: nowrap; scroll-snap-align: start; letter-spacing: .03em; transition: background .2s, color .2s, border-color .2s; }
+  .verses button { min-height: 2.6rem; padding: 0 .9rem; border: 1.5px solid color-mix(in srgb, var(--ink) 40%, transparent); text-align: left; white-space: nowrap; scroll-snap-align: start; letter-spacing: .03em; transition: background .2s, color .2s, border-color .2s; }
   .verses button[data-on="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+}
+
+/* Starburst mode: a dark sky with stars */
+.stars-bg, .stars-fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .9s ease; }
+html.starburst .stars-bg, html.starburst .stars-fx { opacity: 1; }
+html.starburst { --ink: #F2EEE4; --on-ink: #0a0a0a; --red: #FF4A3A; --maroon: #F0B9A6; color-scheme: dark; }
+html.starburst body { background-color: #02050f; background-image: none; }
+html.starburst .caption, html.starburst .peek .hint { opacity: .85; }
+html.starburst .explore:hover { background: #fff; color: #000; }
+body, header nav, .vhead nav { transition: color .6s ease; }
+.burst { display: inline-flex; align-items: center; gap: .45rem; text-transform: uppercase; color: inherit; cursor: pointer; }
+.burst svg { width: 1.1em; height: 1.1em; transition: transform .7s cubic-bezier(.2,.8,.2,1), color .4s, filter .4s; }
+.burst:hover svg { transform: rotate(45deg) scale(1.2); }
+.burst[aria-pressed="true"] svg { color: #FFD76A; filter: drop-shadow(0 0 6px #ffd76acc); transform: rotate(90deg); }
+@media (max-width: 700px) {
+  .burst span { display: none; }
+  .burst { width: 2rem; height: 2rem; justify-content: center; border: 1.5px solid currentColor; border-radius: 50%; }
 }
