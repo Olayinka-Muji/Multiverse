@@ -1,27 +1,39 @@
 "use client";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
-import { CanvasTexture, Group, SRGBColorSpace, Vector3 } from "three";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CanvasTexture, Group, SRGBColorSpace, Vector2, Vector3 } from "three";
 
-// Name tag that floats with a moon and stays the same size on screen.
-export function Label({ text, colour, y }: { text: string; colour: string; y: number }) {
+// Small caption with a hairline leader, anchored at the planet and always the same size on screen.
+export function Label({ text, sub, position }: { text: string; sub?: string; colour?: string; position: [number, number, number] }) {
+  const family = typeof document === "undefined" ? "sans-serif" : getComputedStyle(document.body).fontFamily;
+  const [ready, setReady] = useState(false);
+  useEffect(() => { document.fonts?.load(`500 26px ${family}`).then(() => setReady(true)); }, [family]);
   const map = useMemo(() => {
     const c = document.createElement("canvas");
-    c.width = 512; c.height = 96;
+    c.width = 1024; c.height = 224;
     const g = c.getContext("2d")!;
-    g.font = `500 36px ${getComputedStyle(document.body).fontFamily}`;
-    g.textAlign = "center"; g.textBaseline = "middle";
-    const width = g.measureText(text.toUpperCase()).width + 44;
-    g.fillStyle = "#171310"; g.fillRect(256 - width / 2, 14, width, 68);
-    g.fillStyle = colour; g.fillRect(256 - width / 2, 14, 10, 68);
-    g.fillStyle = "#E9E6DA"; g.fillText(text.toUpperCase(), 260, 50);
+    g.scale(2, 2);
+    g.textBaseline = "alphabetic"; g.textAlign = "left";
+    g.font = `500 26px ${family}`;
+    const w1 = g.measureText(text).width;
+    g.font = `400 17px ${family}`;
+    const w2 = sub ? g.measureText(sub).width : 0;
+    const w = Math.max(w1, w2) + 18;
+    const base = 104; // the hairline sits on the bottom edge
+    g.fillStyle = "#171310";
+    g.font = `500 26px ${family}`; g.fillText(text, 10, sub ? base - 34 : base - 10);
+    if (sub) { g.font = `400 17px ${family}`; g.fillStyle = "rgba(23,19,16,.72)"; g.fillText(sub, 10, base - 10); }
+    g.strokeStyle = "#171310"; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(1, base); g.lineTo(w, base); g.stroke();
+    g.fillStyle = "#171310"; g.beginPath(); g.arc(2, base, 2.6, 0, 7); g.fill();
     const t = new CanvasTexture(c);
-    t.colorSpace = SRGBColorSpace;
+    t.colorSpace = SRGBColorSpace; t.anisotropy = 8;
     return t;
-  }, [text, colour]);
-  const k = useThree((state) => (state.size.width < 700 ? 19 / (state.size.height * 0.036) : 1));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, sub, family, ready]);
+  const k = useThree((state) => (state.size.width < 700 ? 15 / (state.size.height * 0.0328 * 0.95) : 1));
   return (
-    <sprite position={[0, y, 0]} scale={[0.19 * k, 0.036 * k, 1]} renderOrder={10} raycast={() => null}>
+    <sprite position={position} center={new Vector2(0, 0.03)} scale={[0.15 * k * 0.95, 0.0328 * k * 0.95, 1]} renderOrder={10} raycast={() => null}>
       <spriteMaterial map={map} sizeAttenuation={false} depthTest={false} transparent />
     </sprite>
   );

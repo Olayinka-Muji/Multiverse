@@ -18,6 +18,8 @@ export default function Universe() {
   const [active, setActive] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const flight = useRef({ p: 0 });
+  const [touch, setTouch] = useState(false);
+  const [band, setBand] = useState<null | { top: number; bottom: number }>(null);
   const [cinema, setCinema] = useState<null | { name: string; out: boolean }>(null);
   const [pct, setPct] = useState(0);
   const pathRef = useRef(path);
@@ -49,7 +51,25 @@ export default function Universe() {
   useEffect(() => {
     setWebgl(!!document.createElement("canvas").getContext("webgl2"));
     setStill(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    setTouch(window.matchMedia("(hover: none)").matches);
   }, []);
+
+  // Phones: the 3D scene lives exactly between the title block and the verse menu.
+  useEffect(() => {
+    if (!home) return;
+    const measure = () => {
+      const head = document.querySelector(".hud header");
+      const foot = document.querySelector(".hud .dock");
+      if (window.innerWidth >= 700 || !head || !foot) return setBand(null);
+      setBand({ top: Math.round(head.getBoundingClientRect().bottom), bottom: Math.round(window.innerHeight - foot.getBoundingClientRect().top) });
+    };
+    measure();
+    document.fonts?.ready.then(measure);
+    window.addEventListener("resize", measure);
+    const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    document.querySelectorAll(".hud header, .hud .dock").forEach((n) => watch?.observe(n));
+    return () => { window.removeEventListener("resize", measure); watch?.disconnect(); };
+  }, [home]);
 
   useEffect(() => {
     if (!home) return;
@@ -77,15 +97,17 @@ export default function Universe() {
 
   // Touch screens: first tap previews, second tap enters.
   function pick(id: string) {
-    if (window.matchMedia("(hover: none)").matches && active !== id) setActive(id);
+    if (touch && active !== id) setActive(id);
     else go(id);
   }
 
+  const shown = worlds.find((w) => w.id === active);
   return (
     <>
       {webgl && (
-        <div className="sky" style={{ visibility: home ? "visible" : "hidden" }} aria-hidden>
-          <Scene active={active} selected={selected} still={still} paused={!home} flight={flight} onHover={setActive} onPick={pick} onSun={() => router.push("/about")} />
+        <div className="sky" style={{ visibility: home ? "visible" : "hidden", ...(band ? { top: band.top, bottom: band.bottom } : {}) }} aria-hidden>
+          <Scene active={active} selected={selected} still={still} paused={!home} flight={flight}
+            onHover={(id) => { if (!(touch && id !== null && id !== "sun")) setActive(id); }} onPick={pick} onSun={() => router.push("/about")} />
         </div>
       )}
       {home && (
@@ -101,12 +123,24 @@ export default function Universe() {
               <Link href="/contact" className="hire">Hire now</Link>
             </nav>
           </header>
-          <nav aria-label="Verses" className="verses">
-            {worlds.map((w) => (
-              <button key={w.id} onClick={() => go(w.id)} onMouseEnter={() => setActive(w.id)} onMouseLeave={() => setActive(null)}
-                onFocus={() => setActive(w.id)} data-on={active === w.id}>{w.name}</button>
-            ))}
-          </nav>
+          <div className="dock">
+            <div className="peek" aria-live="polite">
+              {shown ? (
+                <>
+                  <p><strong>{shown.name}</strong>{shown.blurb}</p>
+                  <button onClick={() => go(shown.id)}>Enter</button>
+                </>
+              ) : (
+                <p className="hint">Tap a moon to preview it. Drag to spin.</p>
+              )}
+            </div>
+            <nav aria-label="Verses" className="verses">
+              {worlds.map((w) => (
+                <button key={w.id} onClick={() => go(w.id)} onMouseEnter={() => !touch && setActive(w.id)} onMouseLeave={() => !touch && setActive(null)}
+                  onFocus={() => setActive(w.id)} data-on={active === w.id}>{w.name}</button>
+              ))}
+            </nav>
+          </div>
         </div>
       )}
       {cinema && (
