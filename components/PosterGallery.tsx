@@ -29,7 +29,7 @@ export default function PosterGallery({ categories }: { categories: Category[] }
       </div>
       {shown.map((c) => (
         <section key={c.id + active} className="cat">
-          <h3><span>{c.name}</span><small>{c.note} · {c.items.length}</small></h3>
+          <h3><span>{c.name}</span><small>{c.note} · {c.items.length} {c.items.length === 1 ? "poster" : "posters"}</small></h3>
           <div className="masonry">
             {c.items.map((p, i) => (
               <figure key={p.src} style={{ animationDelay: `${i * 0.07}s` }} onClick={() => setOpen({ list: c.items, i })}>

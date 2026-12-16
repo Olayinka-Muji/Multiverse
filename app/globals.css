@@ -57,7 +57,7 @@ header nav, .verses { font-weight: 500; }
 .sub { margin: 3rem 0 1rem; font-size: 1.4rem; }
 @media (max-width: 800px) {
   .vhead { flex-direction: column-reverse; }
-  .vhead nav { align-self: flex-end; font-size: .8rem; gap: 1rem; }
+  .vhead nav { align-self: flex-end; font-size: .74rem; gap: .8rem; }
   .cards { grid-template-columns: 1fr; }
   .card { min-height: 24rem; padding: 1.4rem 1.2rem 4.5rem; }
   .tile, .tiles img { width: 10.5rem; height: 14rem; }
@@ -237,3 +237,4 @@ html.starburst .peek button { border-radius: 10px; box-shadow: 0 0 20px rgba(255
 .clip strong { color: var(--red); font-weight: 500; }
 @media (max-width: 900px) { .clip { grid-template-columns: 1fr; gap: 1rem; } }
 html.starburst .clip .screen { box-shadow: 0 0 0 1px var(--glass-line), 0 30px 80px -30px rgba(120,150,255,.45); }
+@media (max-width: 380px) { .vhead nav { gap: .55rem; font-size: .68rem; } .vhead nav .hire { padding: .3rem .45rem; } }
