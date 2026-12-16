@@ -15,7 +15,7 @@ type Props = {
 
 // On phones the orbits get narrower or wider to match the space between the title and the menu.
 const phoneSquash = (aspect: number) => MathUtils.clamp(aspect * 0.98, 0.52, 1);
-const phoneScale = 1.22;
+const phoneScale = 1.12;
 
 function Sun({ still, active, onSun, onHover }: Pick<Props, "still" | "active" | "onSun" | "onHover">) {
   const shell = useRef<Mesh>(null);
@@ -65,7 +65,7 @@ function Moon({ w, i, positions, active, selected, still, spin, onHover, onPick 
   useFrame((_, delta) => {
     const d = Math.min(delta, 1 / 30); // no jumps after a slow frame
     pace.current = MathUtils.damp(pace.current, selected === w.id ? 0 : active || selected ? 0.1 : 1, 4, d);
-    if (!still) angle.current += d * w.speed * pace.current;
+    if (!still) angle.current += d * (tall ? 0.11 : w.speed) * pace.current; // phones: one shared pace keeps neighbours spaced, so globes never overlap
     if (selected !== w.id) angle.current += d * spin.current;
     const x = Math.cos(angle.current) * rx, z = Math.sin(angle.current) * rz;
     group.current!.position.set(x, z * w.lift, z);
