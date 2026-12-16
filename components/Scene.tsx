@@ -29,7 +29,7 @@ function Sun({ still, active, onSun, onHover }: Pick<Props, "still" | "active" |
       onClick={(e) => { e.stopPropagation(); if (e.delta < 6) onSun(); }}
       onPointerOver={(e) => { e.stopPropagation(); onHover("sun"); document.body.style.cursor = "pointer"; }}
       onPointerOut={() => { onHover(null); document.body.style.cursor = ""; }}>
-      <Label text="Olayinka" sub={active === "sun" ? "The sun behind it all. Tap to meet him." : undefined} position={[1.2, 1.0, tall ? -1.1 : -0.2]} />
+      {(!active || active === "sun") && <Label text="Olayinka" sub={active === "sun" ? "The sun behind it all. Tap to meet him." : undefined} position={[1.2, 1.0, tall ? -1.1 : -0.2]} />}
       <sprite scale={dark ? 8 : 6.2} raycast={() => null}><spriteMaterial map={glow} transparent depthWrite={false} /></sprite>
       <sprite scale={3.05}><spriteMaterial map={disc} transparent /></sprite>
       <mesh ref={shell} raycast={() => null}><icosahedronGeometry args={[1.95, 2]} /><meshBasicMaterial color={dark ? "#FFD9B0" : "#57110B"} wireframe transparent opacity={dark ? 0.2 : 0.14} depthWrite={false} /></mesh>
@@ -83,7 +83,7 @@ function Moon({ w, i, positions, active, selected, still, spin, onHover, onPick 
       <group ref={group}>
         <sprite scale={w.size * 4.5} raycast={() => null}><spriteMaterial ref={halo} map={glow} transparent opacity={0} depthWrite={false} /></sprite>
         <mesh ref={body}><sphereGeometry args={[w.size, 96, 96]} /><meshStandardMaterial map={map} roughness={0.95} /></mesh>
-        {selected !== w.id && (!tall || active === w.id) && (
+        {selected !== w.id && (tall ? active === w.id : !active || active === w.id) && (
           <Label text={w.name} sub={!tall && active === w.id ? w.blurb : undefined}
             position={[w.size * (tall ? phoneScale : 1) * 0.8, w.size * 0.5, -w.size * (tall ? phoneScale : 1) * 0.75]} />
         )}
@@ -155,7 +155,7 @@ function Rig({ positions, selected, flight, still }: Props & { positions: Map<st
     const aspect = size.width / size.height;
     // Phones: look from above, as close as still shows every orbit and moon.
     if (size.width < 700) v.home.set(0, 1, 0.45).normalize().multiplyScalar(phoneDistance);
-    else v.home.set(0, 7, 13);
+    else v.home.set(0, 6.2, 11.5);
     const target = selected ? positions.get(selected) : undefined;
     const p = target ? flight.current.p : 0;
     v.look.set(0, 0, 0);
