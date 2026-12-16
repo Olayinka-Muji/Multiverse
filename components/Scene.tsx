@@ -29,7 +29,7 @@ function Sun({ still, active, onSun, onHover }: Pick<Props, "still" | "active" |
       onClick={(e) => { e.stopPropagation(); if (e.delta < 6) onSun(); }}
       onPointerOver={(e) => { e.stopPropagation(); onHover("sun"); document.body.style.cursor = "pointer"; }}
       onPointerOut={() => { onHover(null); document.body.style.cursor = ""; }}>
-      {(!active || active === "sun") && <Label text="Olayinka" sub={active === "sun" ? "The sun behind it all. Tap to meet him." : undefined} position={[1.2, 1.0, tall ? -1.1 : -0.2]} />}
+      {(!active || active === "sun") && <Label text="Olayinka" sub={active === "sun" ? "The sun behind it all. Tap to meet him." : undefined} position={[1.5, 0.3, tall ? -1.1 : 1.3]} />}
       <sprite scale={dark ? 8 : 6.2} raycast={() => null}><spriteMaterial map={glow} transparent depthWrite={false} /></sprite>
       <sprite scale={3.05}><spriteMaterial map={disc} transparent /></sprite>
       <mesh ref={shell} raycast={() => null}><icosahedronGeometry args={[1.95, 2]} /><meshBasicMaterial color={dark ? "#FFD9B0" : "#57110B"} wireframe transparent opacity={dark ? 0.2 : 0.14} depthWrite={false} /></mesh>

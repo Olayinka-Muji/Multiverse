@@ -9,7 +9,8 @@ export function Label({ text, sub, position }: { text: string; sub?: string; col
   const family = typeof document === "undefined" ? "sans-serif" : getComputedStyle(document.body).fontFamily;
   const [ready, setReady] = useState(false);
   const dark = useStarburst();
-  const ink = dark ? "#F2EEE4" : "#171310";
+  const ink = dark ? "#FF8A7A" : "#8F0000";
+  const plate = dark ? "rgba(2,5,15,.78)" : "rgba(252,250,248,.97)";
   useEffect(() => { document.fonts?.load(`500 28px ${family}`).then(() => setReady(true)); }, [family]);
   const map = useMemo(() => {
     const c = document.createElement("canvas");
@@ -23,9 +24,13 @@ export function Label({ text, sub, position }: { text: string; sub?: string; col
     const w2 = sub ? g.measureText(sub).width : 0;
     const w = Math.max(w1, w2) + 18;
     const base = 104; // the hairline sits on the bottom edge
+    // a soft plate keeps the red readable over orbits and other globes
+    const top = (sub ? base - 38 : base - 10) - 27;
+    g.fillStyle = plate; g.beginPath(); g.roundRect(0, top, w + 6, base + 7 - top, 3); g.fill();
+    g.strokeStyle = dark ? "rgba(255,138,122,.35)" : "rgba(143,0,0,.28)"; g.lineWidth = 1; g.stroke();
     g.fillStyle = ink;
     g.font = `500 28px ${family}`; g.fillText(text, 10, sub ? base - 38 : base - 10);
-    if (sub) { g.font = `400 20px ${family}`; g.fillStyle = dark ? "rgba(242,238,228,.75)" : "rgba(23,19,16,.72)"; g.fillText(sub, 10, base - 10); }
+    if (sub) { g.font = `400 20px ${family}`; g.fillStyle = dark ? "rgba(255,138,122,.82)" : "rgba(160,0,0,.8)"; g.fillText(sub, 10, base - 10); }
     g.strokeStyle = ink; g.lineWidth = 1.6;
     g.beginPath(); g.moveTo(1, base); g.lineTo(w, base); g.stroke();
     g.fillStyle = ink; g.beginPath(); g.arc(2, base, 3.2, 0, 7); g.fill();

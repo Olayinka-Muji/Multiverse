@@ -215,7 +215,7 @@ html.starburst .back { border-radius: 99px; padding: .55rem 1rem; box-shadow: 0 
 html.starburst .masonry figure { box-shadow: 0 14px 40px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.1); }
 html.starburst .cat h3 span { text-shadow: 0 0 22px rgba(255,74,58,.5); }
 html.starburst .caption, html.starburst .peek .hint { opacity: .85; }
-html.starburst .peek { border-radius: 16px; }
+html.starburst .peek { border-radius: 16px; padding: .4rem 1rem; box-sizing: border-box; }
 html.starburst .peek button { border-radius: 99px; box-shadow: 0 0 20px rgba(255,255,255,.3); }
 @media (max-width: 700px) {
   .burst-label { display: none; }
