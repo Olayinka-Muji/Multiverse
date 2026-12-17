@@ -2,16 +2,16 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import {
-  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, ExtrudeGeometry, Group,
-  InstancedMesh, MathUtils, Mesh, MeshStandardMaterial, Object3D, PMREMGenerator, Quaternion, Shape, SRGBColorSpace, Sprite,
-  Texture, TextureLoader, TorusGeometry, Vector3,
+  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, ExtrudeGeometry, Group,
+  HemisphereLight, InstancedMesh, MathUtils, Mesh, MeshStandardMaterial, Object3D, PMREMGenerator, PointsMaterial, Quaternion, Shape, SRGBColorSpace, Sprite,
+  SpriteMaterial, Texture, TextureLoader, TorusGeometry, Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { makeGlow, makeSunDisc, makeTexture } from "../texture";
 import { worlds, type World } from "@/data/worlds";
 import type { Work } from "@/data/works";
-import { input, telemetry } from "./input";
+import { input, sky, telemetry, type Phase } from "./input";
 
 type Props = { world: World; works: Work[]; hidden: number; onNear: (i: number) => void; onPick: (i: number) => void };
 
@@ -115,7 +115,79 @@ function Rocks({ world, R, avoid }: { world: World; R: number; avoid: Vector3[] 
   );
 }
 
-function Sky({ world }: { world: World }) {
+// ── day and night ────────────────────────────────────────────────
+// The sun circles the little planet. How high it stands over the astronaut sets the sky, the light and the time of day.
+type Cycle = { sun: Vector3; day: number; dusk: number };
+const DAY_SECONDS = 180;          // one full day; nights pass three times faster
+const SKIP_SECONDS = 12;          // fast-forward speed for the time button (seconds per full day)
+const NIGHT_BG = new Color("#03040a"), DUSK_BG = new Color("#b4513a");
+const WARM = new Color("#ff9a5a"), NOON = new Color("#fff1dc");
+const SKY_NIGHT = new Color("#26305c"), SKY_DAY = new Color("#cfe0ff");
+const GLOW_DUSK = new Color("#ff7a3a"), GLOW_DAY = new Color("#ffb060");
+const sunAt = (theta: number, out: Vector3) => out.set(0.28, Math.cos(theta), -Math.sin(theta)).normalize();
+
+function Daylight({ world, cycle }: { world: World; cycle: Cycle }) {
+  const scene = useThree((s) => s.scene);
+  const sunL = useRef<DirectionalLight>(null), moonL = useRef<DirectionalLight>(null), hemi = useRef<HemisphereLight>(null);
+  const theta = useRef(-0.8); // land mid-morning
+  const skipFrom = useRef<Phase | null>(null);
+  const bg = useMemo(() => new Color(), []);
+  const dayBg = useMemo(() => new Color("#4a7fc8").lerp(new Color(world.colour), 0.22), [world]);
+  useEffect(() => { scene.background = bg; return () => { scene.background = null; scene.environmentIntensity = 1; }; }, [scene, bg]);
+
+  useFrame((_, dtRaw) => {
+    const dt = Math.min(dtRaw, 0.1), th = theta.current, up = telemetry.up;
+    sunAt(th, cycle.sun);
+    const e = up.dot(cycle.sun);                                     // 1 = overhead, 0 = horizon, below 0 = night
+    const rising = up.y * -Math.sin(th) + up.z * -Math.cos(th) > 0;
+    const phase: Phase = e < -0.1 ? "Night" : rising ? "Day" : e > 0.3 ? "Afternoon" : "Evening";
+
+    let rate = ((Math.PI * 2) / DAY_SECONDS) * (phase === "Night" ? 3 : 1);
+    if (sky.skip) {
+      if (!skipFrom.current) skipFrom.current = phase;
+      if (phase !== skipFrom.current) { sky.skip = false; skipFrom.current = null; }
+      else rate = (Math.PI * 2) / SKIP_SECONDS;
+    }
+    theta.current += rate * dt;
+    sky.phase = phase;
+
+    const day = MathUtils.smoothstep(e, -0.08, 0.35);
+    const dusk = Math.max(0, 1 - Math.abs(e - 0.04) / 0.22);        // the warm band around sunrise and sunset
+    cycle.day = day; cycle.dusk = dusk;
+    bg.copy(NIGHT_BG).lerp(dayBg, day).lerp(DUSK_BG, dusk * 0.55);
+    scene.environmentIntensity = 0.3 + 0.7 * day;
+    if (sunL.current) {
+      sunL.current.position.copy(cycle.sun).multiplyScalar(50);
+      sunL.current.intensity = 2.6 * MathUtils.smoothstep(e, -0.04, 0.25);
+      sunL.current.color.copy(WARM).lerp(NOON, MathUtils.smoothstep(e, 0.05, 0.5));
+    }
+    if (moonL.current) { moonL.current.position.copy(cycle.sun).multiplyScalar(-50); moonL.current.intensity = 0.45 * (1 - day); }
+    if (hemi.current) { hemi.current.intensity = 0.25 + 0.45 * day; hemi.current.color.copy(SKY_NIGHT).lerp(SKY_DAY, day); }
+  });
+
+  return (
+    <>
+      <hemisphereLight ref={hemi} args={["#b9c4ff", "#2a1a12", 0.55]} />
+      <directionalLight ref={sunL} position={SUN_DIR.clone().multiplyScalar(50)} intensity={2.4} color="#ffe2c0" />
+      <directionalLight ref={moonL} intensity={0} color="#8ea6ff" />
+    </>
+  );
+}
+
+function Sky({ world, cycle }: { world: World; cycle: Cycle }) {
+  const starMat = useRef<PointsMaterial>(null);
+  const glowSpr = useRef<Sprite>(null), discSpr = useRef<Sprite>(null), moonSpr = useRef<Sprite>(null);
+  useFrame(() => {
+    const s = cycle.sun;
+    if (starMat.current) starMat.current.opacity = 0.85 * Math.pow(1 - cycle.day, 1.5);
+    if (glowSpr.current) {
+      glowSpr.current.position.copy(s).multiplyScalar(300);
+      glowSpr.current.scale.setScalar(70 + 50 * cycle.dusk);
+      (glowSpr.current.material as SpriteMaterial).color.copy(GLOW_DUSK).lerp(GLOW_DAY, 1 - cycle.dusk);
+    }
+    discSpr.current?.position.copy(s).multiplyScalar(299);
+    moonSpr.current?.position.copy(s).multiplyScalar(-299);
+  });
   const stars = useMemo(() => {
     const g = new BufferGeometry(), n = 2600, p = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { const v = new Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize().multiplyScalar(380); p.set([v.x, v.y, v.z], i * 3); }
@@ -131,9 +203,10 @@ function Sky({ world }: { world: World }) {
   }), [world]);
   return (
     <group>
-      <points geometry={stars}><pointsMaterial size={1.1} sizeAttenuation={false} color="#e9e6ff" transparent opacity={0.85} depthWrite={false} /></points>
-      <sprite position={SUN_DIR.clone().multiplyScalar(300)} scale={70}><spriteMaterial map={glow} color="#ffb060" transparent opacity={0.8} depthWrite={false} blending={AdditiveBlending} /></sprite>
-      <sprite position={SUN_DIR.clone().multiplyScalar(299)} scale={30}><spriteMaterial map={disc} transparent depthWrite={false} /></sprite>
+      <points geometry={stars}><pointsMaterial ref={starMat} size={1.1} sizeAttenuation={false} color="#e9e6ff" transparent opacity={0.85} depthWrite={false} /></points>
+      <sprite ref={glowSpr} position={SUN_DIR.clone().multiplyScalar(300)} scale={70}><spriteMaterial map={glow} color="#ffb060" transparent opacity={0.8} depthWrite={false} blending={AdditiveBlending} /></sprite>
+      <sprite ref={discSpr} position={SUN_DIR.clone().multiplyScalar(299)} scale={30}><spriteMaterial map={disc} transparent depthWrite={false} /></sprite>
+      <sprite ref={moonSpr} position={SUN_DIR.clone().multiplyScalar(-299)} scale={16}><spriteMaterial map={disc} color="#cfd8ff" transparent depthWrite={false} /></sprite>
       {others.map(({ w, pos, map }) => (
         <mesh key={w.id} position={pos}><sphereGeometry args={[w.size * 9, 32, 24]} /><meshStandardMaterial map={map} roughness={0.9} /></mesh>
       ))}
@@ -354,12 +427,11 @@ function World3D({ world, works, hidden, near, onNear, onPick }: Props & { near:
   const parts = useParts();
   const avoid = useMemo(() => [...spots, ...anchors], [spots, anchors]);
   const solid = useMemo(() => (works.length ? [...spots, ...anchors] : [step(new Vector3(0, 1, 0), new Vector3(0, 0, -1), 6 / R)]), [spots, anchors, works.length, R]);
+  const cycle = useMemo<Cycle>(() => ({ sun: SUN_DIR.clone(), day: 1, dusk: 0 }), []);
   return (
     <>
-      <color attach="background" args={["#03040a"]} />
-      <hemisphereLight args={["#b9c4ff", "#2a1a12", 0.55]} />
-      <directionalLight position={SUN_DIR.clone().multiplyScalar(50)} intensity={2.4} color="#ffe2c0" />
-      <Sky world={world} />
+      <Daylight world={world} cycle={cycle} />
+      <Sky world={world} cycle={cycle} />
       <Planet world={world} R={R} />
       <Rocks world={world} R={R} avoid={avoid} />
       {groups.map((g, k) => <Signpost key={g} at={anchors[k]} R={R} text={g} sub={`${works.filter((w) => w.group === g).length} tags`} />)}

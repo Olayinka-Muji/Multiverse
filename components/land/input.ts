@@ -9,6 +9,10 @@ export const input = {
   pickNow: false,           // set by the E key or the Pick up button
 };
 
+// Time of day where the astronaut stands. The scene writes phase; the page sets skip to fast-forward to the next part of the day.
+export type Phase = "Day" | "Afternoon" | "Evening" | "Night";
+export const sky = { phase: "Day" as Phase, skip: false };
+
 export const telemetry = {
   up: new Vector3(0, 1, 0),
   forward: new Vector3(0, 0, -1),

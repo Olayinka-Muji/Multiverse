@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { World } from "@/data/worlds";
 import type { Work } from "@/data/works";
-import { input, telemetry } from "./input";
+import { input, sky, telemetry, type Phase } from "./input";
 
 const LandScene = dynamic(() => import("./LandScene"), { ssr: false });
 
@@ -17,6 +17,8 @@ export default function Landing({ world, works, gallery }: { world: World; works
   const [touch, setTouch] = useState(false);
   const [hint, setHint] = useState(true);
   const [webgl, setWebgl] = useState(true);
+  const [phase, setPhase] = useState<Phase>("Day");
+  const shownPhase = useRef<Phase>("Day");
   const radar = useRef<HTMLCanvasElement>(null);
   const store = `found:${world.id}`;
 
@@ -53,6 +55,7 @@ export default function Landing({ world, works, gallery }: { world: World; works
         return;
       }
       if (k === "e" || k === "enter") { input.pickNow = true; return; }
+      if (k === "t") { sky.skip = true; return; }
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"].includes(k)) { input.keys.add(k); e.preventDefault(); setHint(false); }
     };
     const up = (e: KeyboardEvent) => input.keys.delete(e.key.toLowerCase());
@@ -85,6 +88,7 @@ export default function Landing({ world, works, gallery }: { world: World; works
     const draw = () => {
       raf = requestAnimationFrame(draw);
       if (telemetry.landed && !landed) setLanded(true);
+      if (sky.phase !== shownPhase.current) { shownPhase.current = sky.phase; setPhase(sky.phase); }
       if (!c || !g) return;
       const S = c.width, mid = S / 2, reach = 1.1; // radians of planet shown
       g.clearRect(0, 0, S, S);
@@ -126,6 +130,10 @@ export default function Landing({ world, works, gallery }: { world: World; works
           <p>{world.blurb}</p>
         </div>
         <nav>
+          <button type="button" className="time" data-phase={phase} onClick={() => { sky.skip = true; }}
+            title="Skip ahead to the next part of the day" aria-label={`Time of day: ${phase}. Skip ahead`}>
+            <TimeIcon phase={phase} /> {phase} <span className="more" aria-hidden>»</span>
+          </button>
           <Link href={gallery} className="ghost">Gallery view</Link>
           <Link href="/" className="lift">Lift off</Link>
         </nav>
@@ -144,7 +152,7 @@ export default function Landing({ world, works, gallery }: { world: World; works
       )}
 
       {landed && hint && count > 0 && (
-        <p className="land-hint">{touch ? "Use the stick to walk · drag to look around · walk up to a tag and pick it up" : "W A S D or arrows to walk · drag to look · E to pick up a tag · Shift to run"}</p>
+        <p className="land-hint">{touch ? "Use the stick to walk · drag to look around · walk up to a tag and pick it up" : "W A S D or arrows to walk · drag to look · E to pick up a tag · Shift to run · T to change the time"}</p>
       )}
 
       {count > 0 && (
@@ -176,6 +184,22 @@ export default function Landing({ world, works, gallery }: { world: World; works
         </div>
       )}
     </main>
+  );
+}
+
+// a small sun, low sun, setting sun or moon for the time button
+function TimeIcon({ phase }: { phase: Phase }) {
+  const rays = (cx: number, cy: number, from: number, to: number) =>
+    Array.from({ length: 8 }, (_, i) => (i / 8) * Math.PI * 2).map((a, i) => (
+      <line key={i} x1={cx + Math.cos(a) * from} y1={cy + Math.sin(a) * from} x2={cx + Math.cos(a) * to} y2={cy + Math.sin(a) * to} />
+    ));
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+      {phase === "Day" && <><circle cx="12" cy="12" r="4.2" fill="currentColor" />{rays(12, 12, 7, 10)}</>}
+      {phase === "Afternoon" && <><circle cx="12" cy="13" r="4.2" />{rays(12, 13, 6.8, 8.8)}</>}
+      {phase === "Evening" && <><path d="M6.5 16a5.5 5.5 0 0 1 11 0" fill="currentColor" /><line x1="3" y1="16" x2="21" y2="16" /><line x1="7" y1="19.5" x2="17" y2="19.5" /></>}
+      {phase === "Night" && <path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10Z" fill="currentColor" />}
+    </svg>
   );
 }
 

@@ -488,3 +488,16 @@ html.landed .burst.float { display: none; }
   .land-pick { bottom: 9.5rem; }
   .land-hint { bottom: 9rem; font-size: .66rem; white-space: normal; }
 }
+
+/* time of day on the planet */
+.land-top small, .land-top h1, .land-top p { text-shadow: 0 1px 12px rgba(0,0,0,.55); } /* stays readable under a daytime sky */
+.land-top nav .time { display: inline-flex; align-items: center; gap: .45rem; font: inherit; font-size: .66rem; letter-spacing: .2em; text-transform: uppercase; white-space: nowrap;
+  padding: .6rem .95rem; border-radius: 99px; border: 1px solid rgba(255,217,160,.45); background: rgba(6,12,28,.45); color: #ffe3b8; cursor: pointer;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: background .25s, border-color .4s, color .4s; }
+.land-top nav .time svg { width: 1.05rem; height: 1.05rem; flex: none; }
+.land-top nav .time .more { opacity: .55; letter-spacing: 0; }
+.land-top nav .time:hover { background: rgba(255,217,160,.16); }
+.land-top nav .time:focus-visible { outline: 2px solid #ffd9a0; outline-offset: 3px; }
+.land-top nav .time[data-phase="Evening"] { color: #ffb48a; border-color: rgba(255,150,100,.55); }
+.land-top nav .time[data-phase="Night"] { color: #c9d4ff; border-color: rgba(185,200,255,.45); }
+@media (max-width: 700px) { .land-top nav .time { padding: .5rem .8rem; font-size: .58rem; } }
