@@ -6,24 +6,27 @@ import { worlds } from "@/data/worlds";
 // The opening film: a short chronicle told over drifting stars, then a warp jump into the solar system.
 // Plays on the home page once per visit (sessionStorage), and can be skipped.
 
-type Beat = { n: string; cap: string; line?: string; name?: string; ms: number };
+type Beat = { line?: string; sun?: 0 | 1 | 2; stars: number; ms: number };
+// The script, word for word. sun = 0 hidden / 1 rising with its planets / 2 full; stars = sky brightness (0 to 1); ms = time on screen.
 const beats: Beat[] = [
-  { n: "I", cap: "Before the first sketch", line: "Not every creator belongs on Earth.", ms: 3200 },
-  { n: "II", cap: "Beyond the edge of every map", line: "Some are born with a universe of their own.", ms: 3400 },
-  { n: "III", cap: "At its heart burns a single sun", name: "Olayinka", ms: 3800 },
-  { n: "IV", cap: "And his light reaches every world", line: "He shines on every planet he touches.", ms: 4600 },
-  { n: "", cap: "", ms: 4600 }, // the title card
+  { line: "Not every creator belong on earth", stars: 0.15, ms: 3800 },
+  { line: "Some have a universe of their own", sun: 1, stars: 1, ms: 4200 },
+  { sun: 2, stars: 1, ms: 5200 }, // Welcome to the Multiverse of Madness
 ];
 const WARP_MS = 1500;
 const OPEN_MS = 1300;
 
 export default function Intro() {
   const home = usePathname() === "/";
-  const [on, setOn] = useState(true); // the server always sends the veil; CSS shows it only when the head script asked for it
+  const [shown, setOn] = useState(true); // the server always sends the veil; CSS shows it only when the head script asked for it
+  const on = shown && home; // never runs on other pages
   const [beat, setBeat] = useState(0);
+  const beatRef = useRef(0);
+  beatRef.current = beat;
   const [phase, setPhase] = useState<"story" | "warp" | "open">("story");
   const canvas = useRef<HTMLCanvasElement>(null);
   const warp = useRef(0); // 0 = drifting, 1 = full jump
+  const glow = useRef(beats[0].stars); // eased sky brightness
 
   const finish = useCallback(() => {
     try { sessionStorage.setItem("intro-seen", "1"); } catch {}
@@ -62,8 +65,9 @@ export default function Intro() {
 
   // stars: drift towards the viewer, then stretch into streaks for the jump
   useEffect(() => {
-    if (!on) return;
-    const c = canvas.current!, g = c.getContext("2d")!;
+    const c = canvas.current;
+    if (!on || !c) return;
+    const g = c.getContext("2d")!;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let W = 0, H = 0, dpr = 1, raf = 0, last = performance.now();
     const stars = Array.from({ length: 900 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random(), t: Math.random() * 6 }));
@@ -72,6 +76,7 @@ export default function Intro() {
     const draw = (now: number) => {
       const dt = Math.min(now - last, 50) / 1000; last = now;
       const w = warp.current;
+      glow.current += (Math.max(beats[beatRef.current].stars, w) - glow.current) * Math.min(1, dt * 1.2);
       const speed = calm ? 0 : 0.035 + w * w * 2.6;
       g.fillStyle = w > 0 ? `rgba(4,4,10,${0.55 - w * 0.35})` : "#04040a";
       g.fillRect(0, 0, W, H);
@@ -83,7 +88,7 @@ export default function Intro() {
         const px = cx + (s.x / s.z) * f, py = cy + (s.y / s.z) * f;
         if (px < 0 || px > W || py < 0 || py > H) continue;
         const near = 1 - s.z;
-        const a = Math.min(1, near * 1.4) * (0.55 + 0.45 * Math.sin(now / 700 + s.t));
+        const a = Math.min(1, near * 1.4) * (0.55 + 0.45 * Math.sin(now / 700 + s.t)) * glow.current;
         const r = (0.4 + near * 1.6) * dpr;
         if (w > 0.05) {
           const qx = cx + (s.x / z0) * f, qy = cy + (s.y / z0) * f;
@@ -110,36 +115,37 @@ export default function Intro() {
     return () => cancelAnimationFrame(raf);
   }, [phase]);
 
-  if (!home || !on) return null;
+  if (!on) return null;
   const b = beats[beat];
   const title = beat === beats.length - 1;
+  const words = (text: string, from = 0.35) =>
+    text.split(" ").map((w, i) => <span key={i} className="w" style={{ animationDelay: `${from + i * 0.12}s` }}>{w} </span>);
 
   return (
-    <div className="intro" data-phase={phase} onClick={next} role="dialog" aria-label="Intro">
+    <div className="intro" data-phase={phase} data-title={title} onClick={next} role="dialog" aria-label="Intro">
       <canvas ref={canvas} aria-hidden />
-      <div className={`intro-sun${beat >= 2 ? " lit" : ""}${beat >= 3 ? " wide" : ""}`} aria-hidden />
-      <div className="intro-bar top" aria-hidden><span>The Chronicles of the Multiverse</span><span>Est. before time</span></div>
-      <div className="intro-bar bottom" aria-hidden><span>{title ? "Now entering" : `Chapter ${b.n}`}</span><span>{String(beat + 1).padStart(2, "0")} / {String(beats.length).padStart(2, "0")}</span></div>
+      <div className={`intro-sun${(b.sun ?? 0) >= 1 ? " lit" : ""}${(b.sun ?? 0) >= 2 ? " wide" : ""}`} aria-hidden>
+        <i />
+        <div className="intro-orbits">
+          {worlds.map((w, k) => (
+            <span key={w.id} style={{ ["--r" as string]: `${108 + k * 16}%`, ["--t" as string]: `${14 + k * 5}s`, ["--a" as string]: `${k * 97}deg`, ["--c" as string]: w.colour, ["--d" as string]: `${0.6 + k * 0.18}s` }}><b /></span>
+          ))}
+        </div>
+      </div>
+      <div className="intro-flare" key={`f${beat}`} aria-hidden />
+      <div className="intro-bar top" aria-hidden />
+      <div className="intro-bar bottom" aria-hidden />
 
-      <div className="intro-stage" key={beat}>
+      <div className="intro-stage" key={beat} style={{ ["--ms" as string]: `${b.ms + 600}ms` }}>
         {title ? (
           <div className="intro-title">
+            <span className="shock" aria-hidden />
             <small>Welcome to the</small>
             <h1>Multiverse <span>of <em>Madness</em></span></h1>
-            <p>To be creative is to be mad.</p>
-            <button onClick={(e) => { e.stopPropagation(); jump(); }}>Enter the multiverse</button>
+            <button onClick={(e) => { e.stopPropagation(); jump(); }}>Enter</button>
           </div>
         ) : (
-          <>
-            <p className="intro-cap"><b>{b.n}</b>{b.cap}</p>
-            {b.line && <p className="intro-line">{b.line}</p>}
-            {b.name && <p className="intro-name">{b.name}</p>}
-            {beat === 3 && (
-              <ul className="intro-worlds">
-                {worlds.map((w, i) => <li key={w.id} style={{ ["--c" as string]: w.colour, ["--i" as string]: i }}>{w.name}</li>)}
-              </ul>
-            )}
-          </>
+          b.line && <p className="intro-line">{words(b.line)}</p>
         )}
       </div>
 
