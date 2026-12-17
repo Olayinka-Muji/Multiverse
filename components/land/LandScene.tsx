@@ -12,6 +12,7 @@ import { makeGlow, makeSunDisc, makeTexture } from "../texture";
 import { worlds, type World } from "@/data/worlds";
 import type { Work } from "@/data/works";
 import { input, sky, telemetry, type Phase } from "./input";
+import { Blocks, Runner } from "./Toys";
 
 type Props = { world: World; works: Work[]; hidden: number; onNear: (i: number) => void; onPick: (i: number) => void };
 
@@ -470,15 +471,22 @@ function World3D({ world, works, hidden, near, onNear, onPick }: Props & { near:
   const avoid = useMemo(() => [...spots, ...anchors], [spots, anchors]);
   const solid = useMemo(() => (works.length ? [...spots, ...anchors] : [step(new Vector3(0, 1, 0), new Vector3(0, 0, -1), 6 / R)]), [spots, anchors, works.length, R]);
   const cycle = useMemo<Cycle>(() => ({ sun: SUN_DIR.clone(), day: 1, dusk: 0 }), []);
+  // sections with something extra to play with, found by their collection id
+  const sectionId = (g: string) => works.find((w) => w.group === g)?.key.replace(/-\d+$/, "") ?? "";
+  const blockAt = groups.findIndex((g) => sectionId(g) === "creative-block");
+  const runAt = groups.findIndex((g) => sectionId(g) === "case-file");
   return (
     <>
       <Daylight world={world} cycle={cycle} />
       <Sky world={world} cycle={cycle} />
       <Planet world={world} R={R} />
       <Rocks world={world} R={R} avoid={avoid} />
-      {groups.map((g, k) => <Signpost key={g} at={anchors[k]} R={R} text={g} sub={`${works.filter((w) => w.group === g).length} tags`} />)}
+      {groups.map((g, k) => <Signpost key={g} at={anchors[k]} R={R} text={g}
+        sub={`${works.filter((w) => w.group === g).length} tags${k === blockAt ? " · kick the blocks about" : k === runAt ? " · catch him if you can" : ""}`} />)}
       {works.map((w, i) => <Tag key={w.key} work={w} spot={spots[i]} R={R} i={i} parts={parts} hidden={i === hidden} onPick={onPick} />)}
       {!works.length && <Beacon R={R} />}
+      {blockAt >= 0 && <Blocks at={anchors[blockAt]} R={R} solid={solid} />}
+      {runAt >= 0 && <Runner at={anchors[runAt]} R={R} />}
       <Halo R={R} spots={spots} near={near} />
       <Astronaut R={R} spots={spots} anchors={anchors} solid={solid} hidden={hidden} onNear={onNear} onPick={onPick} />
     </>
