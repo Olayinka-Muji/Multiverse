@@ -9,7 +9,7 @@ import { worlds } from "@/data/worlds";
 type Beat = { line?: string; sun?: 0 | 1 | 2; stars: number; ms: number };
 // The script, word for word. sun = 0 hidden / 1 rising with its planets / 2 full; stars = sky brightness (0 to 1); ms = time on screen.
 const beats: Beat[] = [
-  { line: "Not every creator belong on earth", stars: 0.15, ms: 3800 },
+  { line: "Not every creator belongs on Earth", stars: 0.15, ms: 3800 },
   { line: "Some have a universe of their own", sun: 1, stars: 1, ms: 4200 },
   { sun: 2, stars: 1, ms: 5200 }, // Welcome to the Multiverse of Madness
 ];
