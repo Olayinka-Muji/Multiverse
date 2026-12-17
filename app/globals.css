@@ -432,11 +432,11 @@ html.landed .burst.float { display: none; }
 .land-status b { width: .5rem; height: .5rem; border-radius: 50%; background: #7fe3ff; box-shadow: 0 0 12px #7fe3ff; animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: .2; } }
 
-.land-hint { position: absolute; z-index: 3; left: 50%; bottom: clamp(1.2rem, 4vh, 2.2rem); translate: -50% 0; width: max-content; max-width: 88vw; text-align: center;
+.land-hint { position: absolute; z-index: 3; left: 50%; bottom: calc(clamp(1.2rem, 4vh, 2.2rem) + 4.4rem); translate: -50% 0; width: max-content; max-width: 88vw; text-align: center;
   font-size: .72rem; letter-spacing: .08em; color: rgba(238,243,255,.75); padding: .55rem 1rem; border-radius: 99px; background: rgba(6,12,28,.5); backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(160,220,255,.2); animation: arrive .8s ease both; pointer-events: none; }
 
-.land-pick { position: absolute; z-index: 4; left: 50%; bottom: clamp(4.2rem, 13vh, 7rem); translate: -50% 0; display: flex; align-items: center; gap: .7rem; max-width: min(90vw, 30rem);
+.land-pick { position: absolute; z-index: 4; left: 50%; bottom: calc(clamp(1.2rem, 4vh, 2.2rem) + 4.4rem); translate: -50% 0; display: flex; align-items: center; gap: .7rem; max-width: min(90vw, 30rem);
   padding: .7rem 1.1rem .7rem .7rem; border-radius: 14px; background: rgba(10,14,30,.72); border: 1px solid rgba(255,217,160,.55); color: #fff; font-size: .8rem; letter-spacing: .06em;
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 0 30px rgba(255,190,100,.25); animation: pickIn .35s cubic-bezier(.2,.9,.3,1.3) both; cursor: pointer; }
 .land-pick kbd { font: inherit; font-size: .7rem; font-weight: 500; min-width: 2rem; text-align: center; padding: .35rem .5rem; border-radius: 7px; background: #ffd9a0; color: #2a1600; }
@@ -485,8 +485,8 @@ html.landed .burst.float { display: none; }
   .land-top nav a { padding: .5rem .8rem; font-size: .58rem; }
   .land-top p { display: none; }
   .land-radar canvas { width: 104px; height: 104px; }
-  .land-pick { bottom: 9.5rem; }
-  .land-hint { bottom: 9rem; font-size: .66rem; white-space: normal; }
+  .land-pick { bottom: 13.2rem; }
+  .land-hint { bottom: 13.2rem; font-size: .66rem; white-space: normal; }
 }
 
 /* time of day on the planet */
@@ -501,3 +501,15 @@ html.landed .burst.float { display: none; }
 .land-top nav .time[data-phase="Evening"] { color: #ffb48a; border-color: rgba(255,150,100,.55); }
 .land-top nav .time[data-phase="Night"] { color: #c9d4ff; border-color: rgba(185,200,255,.45); }
 @media (max-width: 700px) { .land-top nav .time { padding: .5rem .8rem; font-size: .58rem; } }
+
+/* jump project by project */
+.land-jump { position: absolute; z-index: 4; left: 50%; bottom: clamp(1.2rem, 4vh, 2.2rem); translate: -50% 0; display: flex; align-items: center; gap: .3rem; padding: .3rem;
+  border-radius: 99px; background: rgba(6,12,28,.55); border: 1px solid rgba(160,220,255,.3); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); animation: arrive .8s ease both; }
+.land-jump button { width: 2.6rem; height: 2.6rem; border-radius: 50%; display: grid; place-items: center; font-size: 1.35rem; line-height: 1; padding-bottom: .12rem; color: #EEF3FF;
+  background: rgba(127,227,255,.1); border: 1px solid rgba(127,227,255,.3); cursor: pointer; transition: background .2s, border-color .2s, transform .15s; }
+.land-jump button:hover { background: rgba(127,227,255,.25); border-color: #7fe3ff; }
+.land-jump button:active { transform: scale(.92); }
+.land-jump button:focus-visible { outline: 2px solid #7fe3ff; outline-offset: 2px; }
+.land-jump p { min-width: 6.5rem; text-align: center; font-size: .74rem; letter-spacing: .14em; color: #EEF3FF; font-variant-numeric: tabular-nums; }
+.land-jump small { display: block; font-size: .54rem; letter-spacing: .3em; text-transform: uppercase; color: #8fe3ff; margin-bottom: .1rem; }
+@media (max-width: 700px) { .land-jump { bottom: 9.6rem; } .land-jump p { min-width: 5.2rem; } }

@@ -19,6 +19,7 @@ export default function Landing({ world, works, gallery }: { world: World; works
   const [webgl, setWebgl] = useState(true);
   const [phase, setPhase] = useState<Phase>("Day");
   const shownPhase = useRef<Phase>("Day");
+  const [at, setAt] = useState(-1); // the project last jumped to
   const radar = useRef<HTMLCanvasElement>(null);
   const store = `found:${world.id}`;
 
@@ -56,6 +57,8 @@ export default function Landing({ world, works, gallery }: { world: World; works
       }
       if (k === "e" || k === "enter") { input.pickNow = true; return; }
       if (k === "t") { sky.skip = true; return; }
+      if (k === "n" || k === "]") { input.jump = 1; setHint(false); return; }
+      if (k === "p" || k === "[") { input.jump = -1; setHint(false); return; }
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"].includes(k)) { input.keys.add(k); e.preventDefault(); setHint(false); }
     };
     const up = (e: KeyboardEvent) => input.keys.delete(e.key.toLowerCase());
@@ -89,6 +92,7 @@ export default function Landing({ world, works, gallery }: { world: World; works
       raf = requestAnimationFrame(draw);
       if (telemetry.landed && !landed) setLanded(true);
       if (sky.phase !== shownPhase.current) { shownPhase.current = sky.phase; setPhase(sky.phase); }
+      setAt(telemetry.at); // React skips the render when it hasn't changed
       if (!c || !g) return;
       const S = c.width, mid = S / 2, reach = 1.1; // radians of planet shown
       g.clearRect(0, 0, S, S);
@@ -151,8 +155,16 @@ export default function Landing({ world, works, gallery }: { world: World; works
         </button>
       )}
 
-      {landed && hint && count > 0 && (
-        <p className="land-hint">{touch ? "Use the stick to walk · drag to look around · walk up to a tag and pick it up" : "W A S D or arrows to walk · drag to look · E to pick up a tag · Shift to run · T to change the time"}</p>
+      {landed && hint && count > 0 && near < 0 && (
+        <p className="land-hint">{touch ? "Use the stick to walk · drag to look around · or tap the arrows to jump project by project" : "W A S D or arrows to walk · drag to look · E to pick up · N / P to jump project by project · T to change the time"}</p>
+      )}
+
+      {landed && count > 0 && open < 0 && (
+        <div className="land-jump" role="group" aria-label="Jump between projects">
+          <button type="button" onClick={() => { input.jump = -1; setHint(false); }} aria-label="Previous project" title="Previous project (P)">‹</button>
+          <p aria-live="polite"><small>Project</small>{(near >= 0 ? near : at) >= 0 ? `${(near >= 0 ? near : at) + 1} / ${count}` : `– / ${count}`}</p>
+          <button type="button" onClick={() => { input.jump = 1; setHint(false); }} aria-label="Next project" title="Next project (N)">›</button>
+        </div>
       )}
 
       {count > 0 && (

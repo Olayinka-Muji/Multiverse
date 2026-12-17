@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import {
   AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, ExtrudeGeometry, Group,
-  HemisphereLight, InstancedMesh, MathUtils, Mesh, MeshStandardMaterial, Object3D, PMREMGenerator, PointsMaterial, Quaternion, Shape, SRGBColorSpace, Sprite,
+  HemisphereLight, InstancedMesh, MathUtils, Matrix4, Mesh, MeshStandardMaterial, Object3D, PMREMGenerator, PointsMaterial, Quaternion, Shape, SRGBColorSpace, Sprite,
   SpriteMaterial, Texture, TextureLoader, TorusGeometry, Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -334,7 +334,29 @@ function Astronaut({ R, spots, solid, hidden, onNear, onPick }: { R: number; spo
   const near = useRef(-2);
   const calm = useMemo(() => typeof window !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const v = useMemo(() => ({ up: new Vector3(), d: new Vector3(), axis: new Vector3(), rot: new Quaternion(), pq: new Quaternion(), fwd: new Vector3(), to: new Vector3(), x: new Vector3(1, 0, 0), y: new Vector3(0, 1, 0) }), []);
-  useEffect(() => { telemetry.tags = spots; telemetry.radius = R; telemetry.landed = false; }, [spots, R]);
+  // jumping project by project: a short hop along the planet to stand in front of the next tag
+  const cursor = useRef(-1);
+  const walked = useRef(false);
+  const hop = useRef<null | { q0: Quaternion; q1: Quaternion; p0: number; t0: number; dur: number; lift: number }>(null);
+  useEffect(() => { telemetry.tags = spots; telemetry.radius = R; telemetry.landed = false; telemetry.at = -1; input.jump = 0; }, [spots, R]);
+
+  const startHop = (dir: number, t: number) => {
+    const n = spots.length;
+    const base = walked.current && near.current >= 0 ? near.current : cursor.current >= 0 ? cursor.current : near.current;
+    const target = base < 0 ? (dir > 0 ? 0 : n - 1) : (((base + dir) % n) + n) % n;
+    const s = spots[target];
+    v.up.set(0, 1, 0).applyQuaternion(q.current);
+    // stand on our side of the tag, a couple of steps back, facing it
+    const toward = v.up.clone().addScaledVector(s, -v.up.dot(s));
+    if (toward.lengthSq() < 1e-6) toward.copy(basis(s)[0]);
+    const stand = step(s, toward.normalize(), 2.3 / R);
+    const face = s.clone().addScaledVector(stand, -s.dot(stand)).normalize();
+    const right = new Vector3().crossVectors(face, stand);
+    const q1 = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(right, stand, face.clone().negate()));
+    const dist = v.up.angleTo(stand) * R;
+    hop.current = { q0: q.current.clone(), q1, p0: pitch.current, t0: t, dur: calm ? 0.05 : MathUtils.clamp(0.6 + dist * 0.05, 0.7, 1.8), lift: calm ? 0 : Math.min(3, 0.4 + dist * 0.15) };
+    cursor.current = target; telemetry.at = target; walked.current = false;
+  };
 
   useFrame(({ camera, clock }, dtRaw) => {
     const dt = Math.min(dtRaw, 1 / 20), t = clock.elapsedTime;
@@ -344,8 +366,22 @@ function Astronaut({ R, spots, solid, hidden, onNear, onPick }: { R: number; spo
     const ready = land >= 1;
     if (ready && !telemetry.landed) telemetry.landed = true;
 
+    if (input.jump) {
+      const dir = input.jump; input.jump = 0;
+      if (ready && !input.frozen && spots.length) startHop(dir, t);
+    }
+    let lift = 0;
+    if (hop.current) {
+      const h = hop.current, k = Math.min(1, (t - h.t0) / h.dur);
+      const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      q.current.slerpQuaternions(h.q0, h.q1, e);
+      pitch.current = MathUtils.lerp(h.p0, -0.08, e);
+      lift = Math.sin(Math.PI * k) * h.lift;
+      if (k >= 1) hop.current = null;
+    }
+
     let fwd = 0, strafe = 0, turn = 0, run = 1;
-    if (ready && !input.frozen) {
+    if (ready && !input.frozen && !hop.current) {
       const k = input.keys;
       if (k.has("w") || k.has("arrowup")) fwd += 1;
       if (k.has("s") || k.has("arrowdown")) fwd -= 1;
@@ -362,6 +398,7 @@ function Astronaut({ R, spots, solid, hidden, onNear, onPick }: { R: number; spo
     input.look.x = input.look.y = 0;
     if (turn) q.current.multiply(v.rot.setFromAxisAngle(v.y, turn * 1.9 * dt));
     const moving = ready && (fwd || strafe);
+    if (moving || turn) walked.current = true;
     if (moving) {
       v.d.set(strafe, 0, -fwd).normalize().multiplyScalar(4.2 * run * dt).applyQuaternion(q.current);
       v.up.set(0, 1, 0).applyQuaternion(q.current);
@@ -371,7 +408,7 @@ function Astronaut({ R, spots, solid, hidden, onNear, onPick }: { R: number; spo
     }
     // posts are solid: step around them
     v.up.set(0, 1, 0).applyQuaternion(q.current);
-    for (const s of solid) {
+    if (!hop.current) for (const s of solid) {
       const gap = v.up.angleTo(s) * R;
       if (gap < 1.15) { // posts, the tags swinging off them, and signposts
         v.axis.crossVectors(s, v.up); const l = v.axis.length();
@@ -382,7 +419,7 @@ function Astronaut({ R, spots, solid, hidden, onNear, onPick }: { R: number; spo
     if (!ready) pitch.current = MathUtils.lerp(-1.3, -0.12, ease);
 
     const bob = moving && !calm ? Math.sin(t * 9 * run) * 0.045 : 0;
-    const height = ready ? EYE + bob : MathUtils.lerp(36, EYE, ease);
+    const height = ready ? EYE + bob + lift : MathUtils.lerp(36, EYE, ease);
     v.up.set(0, 1, 0).applyQuaternion(q.current);
     camera.position.copy(v.up).multiplyScalar(R + height);
     camera.quaternion.copy(q.current).multiply(v.pq.setFromAxisAngle(v.x, pitch.current));
