@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
+import { resetView, useViewMoved } from "./view";
 import { worlds } from "@/data/worlds";
 
 const Scene = dynamic(() => import("./Scene"), { ssr: false });
@@ -14,7 +15,8 @@ export default function Universe() {
   const router = useRouter();
   const home = path === "/";
   const [webgl, setWebgl] = useState(false);
-  const [wanted, setWanted] = useState(false); // load the 3D scene only once someone reaches the home page
+  const [wanted, setWanted] = useState(false);
+  const moved = useViewMoved(); // load the 3D scene only once someone reaches the home page
   const [still, setStill] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -136,8 +138,13 @@ export default function Universe() {
                   <p><strong>{shown.name}</strong><span>{shown.blurb}</span></p>
                   <button onClick={() => go(shown.id)}>Enter</button>
                 </>
+              ) : moved ? (
+                <>
+                  <p className="hint left">Pinch to zoom · two fingers to move and turn</p>
+                  <button className="ghost" onClick={resetView}>Reset view</button>
+                </>
               ) : (
-                <p className="hint">Tap a moon to preview it. Drag to spin.</p>
+                <p className="hint">Tap a moon · pinch to zoom · drag to spin and tilt</p>
               )}
             </div>
             <nav aria-label="Verses" className="verses">

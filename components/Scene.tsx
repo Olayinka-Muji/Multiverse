@@ -6,6 +6,7 @@ import { worlds, type World } from "@/data/worlds";
 import { makeGlow, makeSunDisc, makeTexture } from "./texture";
 import { useStarburst } from "./useStarburst";
 import { Label, Ships, useDisc } from "./Extras";
+import { changed, view, ZOOM_MAX, ZOOM_MIN } from "./view";
 
 type Props = {
   active: string | null; selected: string | null; still: boolean; paused: boolean;
@@ -28,7 +29,7 @@ function Sun({ still, active, onSun, onHover }: Pick<Props, "still" | "active" |
   useDisc("sun", me, tall ? 1.25 : 1.5);
   return (
     <group ref={me} scale={tall ? 0.85 : 1}
-      onClick={(e) => { e.stopPropagation(); if (e.delta < 6) onSun(); }}
+      onClick={(e) => { e.stopPropagation(); if (e.delta < 6 && !view.touched) onSun(); }}
       onPointerOver={(e) => { e.stopPropagation(); onHover("sun"); document.body.style.cursor = "pointer"; }}
       onPointerOut={() => { onHover(null); document.body.style.cursor = ""; }}>
       {(!active || active === "sun") && <Label id="sun" priority={active === "sun" ? 3 : 1} text="Olayinka" sub={active === "sun" ? "The sun behind it all. Tap to meet him." : undefined} position={[1.5, 0.3, tall ? -1.1 : 1.3]} />}
@@ -100,7 +101,7 @@ function Moon({ w, i, positions, active, selected, still, spin, onHover, onPick 
         <mesh
           onPointerOver={(e) => { e.stopPropagation(); onHover(w.id); document.body.style.cursor = "pointer"; }}
           onPointerOut={() => { onHover(null); document.body.style.cursor = ""; }}
-          onClick={(e) => { e.stopPropagation(); if (e.delta < 6) onPick(w.id); }}
+          onClick={(e) => { e.stopPropagation(); if (e.delta < 6 && !view.touched) onPick(w.id); }}
         >
           <sphereGeometry args={[w.size * 1.8, 12, 12]} />
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
@@ -112,16 +113,70 @@ function Moon({ w, i, positions, active, selected, still, spin, onHover, onPick 
 
 function Spin({ spin }: { spin: MutableRefObject<number> }) {
   const el = useThree((state) => state.gl.domElement);
+  const camera = useThree((state) => state.camera);
+  const size = useThree((state) => state.size);
   useEffect(() => {
-    let last: number | null = null;
+    const phone = () => window.innerWidth < 700;
     const push = (n: number) => { spin.current = MathUtils.clamp(spin.current + n, -4, 4); };
-    const down = (e: PointerEvent) => { last = e.clientX; };
-    const move = (e: PointerEvent) => { if (last === null) return; push((last - e.clientX) * 0.012); last = e.clientX; };
-    const up = () => { last = null; };
-    const wheel = (e: WheelEvent) => push(e.deltaY * 0.003);
+    const fingers = new Map<number, { x: number; y: number }>();
+    let pair: { d: number; a: number; mx: number; my: number } | null = null;
+    const measure = () => {
+      const [p, q] = [...fingers.values()];
+      return { d: Math.hypot(q.x - p.x, q.y - p.y), a: Math.atan2(q.y - p.y, q.x - p.x), mx: (p.x + q.x) / 2, my: (p.y + q.y) / 2 };
+    };
+    // how many world units one screen pixel covers at the current distance
+    const unit = () => (2 * camera.position.distanceTo(new Vector3(view.panX, 0, view.panZ)) * Math.tan((45 * Math.PI) / 360)) / size.height;
+    const panBy = (dx: number, dy: number) => {
+      const u = unit(), c = Math.cos(view.yaw), s = Math.sin(view.yaw);
+      // screen right/up mapped onto the ground plane, turned with the camera
+      const rx = -dx * u, rz = -dy * u / Math.max(0.35, Math.sin(Math.atan2(1, 0.45) + view.tilt));
+      const lim = Math.max(...worlds.map((w) => w.radius));
+      view.panX = MathUtils.clamp(view.panX + rx * c + rz * s, -lim, lim);
+      view.panZ = MathUtils.clamp(view.panZ - rx * s + rz * c, -lim, lim);
+    };
+    const down = (e: PointerEvent) => {
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.size === 2 && phone()) { pair = measure(); view.touched = true; }
+    };
+    const move = (e: PointerEvent) => {
+      const f = fingers.get(e.pointerId);
+      if (!f) return;
+      const dx = e.clientX - f.x, dy = e.clientY - f.y;
+      f.x = e.clientX; f.y = e.clientY;
+      if (pair && fingers.size >= 2) {
+        const m = measure();
+        const z = MathUtils.clamp(view.zoom * (pair.d / Math.max(m.d, 1)), ZOOM_MIN, ZOOM_MAX);
+        // zoom towards the spot between the fingers, not just the middle of the screen
+        const r = el.getBoundingClientRect(), keep = 1 - z / view.zoom;
+        panBy(-(m.mx - r.left - r.width / 2) * keep, -(m.my - r.top - r.height / 2) * keep);
+        view.zoom = z;
+        let da = m.a - pair.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+        view.yaw += da;
+        panBy(m.mx - pair.mx, m.my - pair.my);
+        pair = m; changed();
+        return;
+      }
+      if (fingers.size !== 1) return;
+      push(-dx * 0.012);
+      if (phone() && e.pointerType === "touch") {
+        view.tilt = MathUtils.clamp(view.tilt + dy * 0.006, -0.95, 0.38); // drag down to look from straight above, up to see it side-on
+        changed();
+      }
+    };
+    const up = (e: PointerEvent) => {
+      fingers.delete(e.pointerId);
+      if (fingers.size < 2) pair = null;
+      if (fingers.size === 0) setTimeout(() => { view.touched = false; }, 60);
+    };
+    const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey) { // trackpad pinch
+        e.preventDefault();
+        view.zoom = MathUtils.clamp(view.zoom * Math.exp(e.deltaY * 0.01), ZOOM_MIN, ZOOM_MAX); changed();
+      } else push(e.deltaY * 0.003);
+    };
     const key = (e: KeyboardEvent) => { if (e.key === "ArrowLeft") push(0.6); if (e.key === "ArrowRight") push(-0.6); };
     el.style.touchAction = "none";
-    el.addEventListener("pointerdown", down); el.addEventListener("wheel", wheel, { passive: true });
+    el.addEventListener("pointerdown", down); el.addEventListener("wheel", wheel, { passive: false });
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up); window.addEventListener("keydown", key);
     return () => {
@@ -129,7 +184,7 @@ function Spin({ spin }: { spin: MutableRefObject<number> }) {
       window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up); window.removeEventListener("keydown", key);
     };
-  }, [el, spin]);
+  }, [el, spin, camera, size.height]);
   useFrame((_, d) => { spin.current = MathUtils.damp(spin.current, 0, 0.9, Math.min(d, 1 / 30)); });
   return null;
 }
@@ -138,6 +193,7 @@ function Rig({ positions, selected, flight, still }: Props & { positions: Map<st
   const { camera, size } = useThree();
   const v = useMemo(() => ({ home: new Vector3(), end: new Vector3(), look: new Vector3() }), []);
   const drift = useRef({ x: 0, y: 0 });
+  const eye = useRef({ zoom: 1, tilt: 0, yaw: 0, panX: 0, panZ: 0 }); // eased copy of `view`
   const phoneDistance = useMemo(() => {
     const aspect = size.width / size.height;
     const cam = new PerspectiveCamera(45, aspect, 0.1, 200);
@@ -163,11 +219,16 @@ function Rig({ positions, selected, flight, still }: Props & { positions: Map<st
     drift.current.y = MathUtils.damp(drift.current.y, calm ? 0 : pointer.y * 0.7, 2, d);
     const aspect = size.width / size.height;
     // Phones: look from above, as close as still shows every orbit and moon.
-    if (size.width < 700) v.home.set(0, 1, 0.45).normalize().multiplyScalar(phoneDistance);
-    else v.home.set(0, 6.2, 11.5);
+    const e = eye.current, k = Math.min(d, 1 / 30);
+    for (const key of ["zoom", "tilt", "yaw", "panX", "panZ"] as const) e[key] = MathUtils.damp(e[key], view[key], 9, k);
+    if (size.width < 700) {
+      const elev = Math.atan2(1, 0.45) + e.tilt, dist = phoneDistance * e.zoom;
+      v.home.set(Math.sin(e.yaw) * Math.cos(elev), Math.sin(elev), Math.cos(e.yaw) * Math.cos(elev)).multiplyScalar(dist);
+      v.home.x += e.panX; v.home.z += e.panZ;
+    } else v.home.set(0, 6.2, 11.5);
     const target = selected ? positions.get(selected) : undefined;
     const p = target ? flight.current.p : 0;
-    v.look.set(0, 0, 0);
+    if (size.width < 700) v.look.set(e.panX, 0, e.panZ); else v.look.set(0, 0, 0);
     v.home.x += drift.current.x;
     v.home.y += drift.current.y;
     camera.position.copy(v.home);

@@ -248,3 +248,8 @@ html.starburst .clip .screen { box-shadow: 0 0 0 1px var(--glass-line), 0 30px 8
 html.starburst .burst.float { color: #fff; background: rgba(10,14,40,.6); border-color: rgba(185,168,255,.35); box-shadow: 0 0 28px rgba(138,108,255,.35); }
 html.cinema .burst.float { opacity: 0; pointer-events: none; }
 @media (max-width: 700px) { .burst.float { padding: .45rem; } .burst.float .burst-label { display: none; } }
+
+/* phone: exploring the solar system */
+.peek .hint.left { text-align: left; width: auto; }
+.peek button.ghost { background: transparent; color: var(--ink); border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); }
+html.starburst .peek button.ghost { color: #fff; border-color: rgba(255,255,255,.35); background: transparent; }
