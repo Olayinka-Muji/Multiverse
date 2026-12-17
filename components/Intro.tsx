@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { worlds } from "@/data/worlds";
 
 // The opening film: a short chronicle told over drifting stars, then a warp jump into the solar system.
-// Plays on the home page once per visit (sessionStorage), and can be skipped.
+// Plays every time the home page is loaded or refreshed (not when you click back to it), and can be skipped.
 
 type Beat = { line?: string; sun?: 0 | 1 | 2; stars: number; ms: number };
 // The script, word for word. sun = 0 hidden / 1 rising with its planets / 2 full; stars = sky brightness (0 to 1); ms = time on screen.
@@ -29,7 +29,6 @@ export default function Intro() {
   const glow = useRef(beats[0].stars); // eased sky brightness
 
   const finish = useCallback(() => {
-    try { sessionStorage.setItem("intro-seen", "1"); } catch {}
     setPhase("open");
     setTimeout(() => { document.documentElement.classList.remove("intro-on"); setOn(false); }, OPEN_MS);
   }, []);
