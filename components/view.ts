@@ -10,16 +10,23 @@ export const view = {
 };
 export const ZOOM_MIN = 0.28, ZOOM_MAX = 1.15;
 
+export const ZOOM_NAMES = 0.8; // pinch closer than this and every planet shows its name
+
 const listeners = new Set<() => void>();
-let moved = false;
+let moved = false, zoomed = false;
 export function changed() {
   const now = Math.abs(view.zoom - 1) > 0.02 || Math.abs(view.tilt) > 0.03 || Math.abs(view.yaw) > 0.03 || Math.hypot(view.panX, view.panZ) > 0.1;
-  if (now !== moved) { moved = now; listeners.forEach((l) => l()); }
+  const close = view.zoom < ZOOM_NAMES;
+  if (now !== moved || close !== zoomed) { moved = now; zoomed = close; listeners.forEach((l) => l()); }
 }
 export function resetView() {
   Object.assign(view, { zoom: 1, tilt: 0, yaw: 0, panX: 0, panZ: 0 });
   changed();
 }
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export function useViewMoved() {
-  return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => moved, () => false);
+  return useSyncExternalStore(subscribe, () => moved, () => false);
+}
+export function useZoomedIn() {
+  return useSyncExternalStore(subscribe, () => zoomed, () => false);
 }

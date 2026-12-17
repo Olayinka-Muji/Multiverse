@@ -6,7 +6,7 @@ import { worlds, type World } from "@/data/worlds";
 import { makeGlow, makeSunDisc, makeTexture } from "./texture";
 import { useStarburst } from "./useStarburst";
 import { Label, Ships, useDisc } from "./Extras";
-import { changed, view, ZOOM_MAX, ZOOM_MIN } from "./view";
+import { changed, useZoomedIn, view, ZOOM_MAX, ZOOM_MIN } from "./view";
 
 type Props = {
   active: string | null; selected: string | null; still: boolean; paused: boolean; film?: boolean;
@@ -54,6 +54,7 @@ function Moon({ w, i, positions, active, selected, still, spin, onHover, onPick 
   const group = useRef<Group>(null);
   const dark = useStarburst();
   const tall = useThree((state) => state.size.width < 700);
+  const zoomed = useZoomedIn(); // phones: names appear once you pinch in
   const aspect = useThree((state) => state.size.width / state.size.height);
   const rx = tall ? w.radius * phoneSquash(aspect) : w.radius;
   const rz = w.radius;
@@ -93,7 +94,7 @@ function Moon({ w, i, positions, active, selected, still, spin, onHover, onPick 
         <DiscTag id={w.id} r={w.size * (tall ? phoneScale : 1) * 1.1} />
         <sprite scale={w.size * 4.5} raycast={() => null}><spriteMaterial ref={halo} map={glow} transparent opacity={0} depthWrite={false} /></sprite>
         <mesh ref={body}><sphereGeometry args={[w.size, 64, 48]} /><meshStandardMaterial map={map} roughness={0.95} /></mesh>
-        {selected !== w.id && (tall ? active === w.id : !active || active === w.id) && (
+        {selected !== w.id && (tall ? active === w.id || (zoomed && !active) : !active || active === w.id) && (
           <Label id={w.id} priority={active === w.id ? 3 : 0} text={w.name} sub={!tall && active === w.id ? w.blurb : undefined}
             position={[w.size * (tall ? phoneScale : 1) * 0.8, w.size * 0.5, -w.size * (tall ? phoneScale : 1) * 0.75]} />
         )}
