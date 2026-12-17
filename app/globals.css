@@ -510,6 +510,8 @@ html.landed .burst.float { display: none; }
 .land-jump button:hover { background: rgba(127,227,255,.25); border-color: #7fe3ff; }
 .land-jump button:active { transform: scale(.92); }
 .land-jump button:focus-visible { outline: 2px solid #7fe3ff; outline-offset: 2px; }
-.land-jump p { min-width: 6.5rem; text-align: center; font-size: .74rem; letter-spacing: .14em; color: #EEF3FF; font-variant-numeric: tabular-nums; }
+.land-jump p { min-width: 6.5rem; max-width: 13rem; text-align: center; font-size: .74rem; letter-spacing: .04em; color: #EEF3FF; font-variant-numeric: tabular-nums; }
 .land-jump small { display: block; font-size: .54rem; letter-spacing: .3em; text-transform: uppercase; color: #8fe3ff; margin-bottom: .1rem; }
 @media (max-width: 700px) { .land-jump { bottom: 9.6rem; } .land-jump p { min-width: 5.2rem; } }
+.land-jump p span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 .3rem; }
+@media (max-width: 700px) { .land-jump p { max-width: 9.5rem; font-size: .68rem; } }

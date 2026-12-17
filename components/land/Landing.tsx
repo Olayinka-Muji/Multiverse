@@ -118,6 +118,8 @@ export default function Landing({ world, works, gallery }: { world: World; works
 
   const w = open >= 0 ? works[open] : null;
   const count = works.length;
+  const sections = [...new Set(works.map((x) => x.group))]; // same order as the signposts on the planet
+  const here = near >= 0 ? sections.indexOf(works[near].group) : at; // the section you're standing in
 
   return (
     <main className="land" style={{ ["--planet" as string]: world.colour }}>
@@ -156,14 +158,17 @@ export default function Landing({ world, works, gallery }: { world: World; works
       )}
 
       {landed && hint && count > 0 && near < 0 && (
-        <p className="land-hint">{touch ? "Use the stick to walk · drag to look around · or tap the arrows to jump project by project" : "W A S D or arrows to walk · drag to look · E to pick up · N / P to jump project by project · T to change the time"}</p>
+        <p className="land-hint">{touch ? "Use the stick to walk · drag to look around · or tap the arrows to jump section by section" : "W A S D or arrows to walk · drag to look · E to pick up · N / P to jump section by section · T to change the time"}</p>
       )}
 
-      {landed && count > 0 && open < 0 && (
-        <div className="land-jump" role="group" aria-label="Jump between projects">
-          <button type="button" onClick={() => { input.jump = -1; setHint(false); }} aria-label="Previous project" title="Previous project (P)">‹</button>
-          <p aria-live="polite"><small>Project</small>{(near >= 0 ? near : at) >= 0 ? `${(near >= 0 ? near : at) + 1} / ${count}` : `– / ${count}`}</p>
-          <button type="button" onClick={() => { input.jump = 1; setHint(false); }} aria-label="Next project" title="Next project (N)">›</button>
+      {landed && sections.length > 0 && open < 0 && (
+        <div className="land-jump" role="group" aria-label="Jump between sections">
+          <button type="button" onClick={() => { input.jump = -1; setHint(false); }} aria-label="Previous section" title="Previous section (P)">‹</button>
+          <p aria-live="polite">
+            <small>Section {here >= 0 ? here + 1 : "–"} / {sections.length}</small>
+            <span>{here >= 0 ? sections[here] : "Jump to a section"}</span>
+          </p>
+          <button type="button" onClick={() => { input.jump = 1; setHint(false); }} aria-label="Next section" title="Next section (N)">›</button>
         </div>
       )}
 

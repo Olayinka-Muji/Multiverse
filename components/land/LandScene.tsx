@@ -327,29 +327,34 @@ function Beacon({ R }: { R: number }) {
 }
 
 // ── the astronaut ────────────────────────────────────────────────
-function Astronaut({ R, spots, solid, hidden, onNear, onPick }: { R: number; spots: Vector3[]; solid: Vector3[]; hidden: number; onNear: (i: number) => void; onPick: (i: number) => void }) {
+function Astronaut({ R, spots, anchors, solid, hidden, onNear, onPick }: { R: number; spots: Vector3[]; anchors: Vector3[]; solid: Vector3[]; hidden: number; onNear: (i: number) => void; onPick: (i: number) => void }) {
   const q = useRef(new Quaternion());
   const pitch = useRef(-1.25);
   const born = useRef(-1);
   const near = useRef(-2);
   const calm = useMemo(() => typeof window !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const v = useMemo(() => ({ up: new Vector3(), d: new Vector3(), axis: new Vector3(), rot: new Quaternion(), pq: new Quaternion(), fwd: new Vector3(), to: new Vector3(), x: new Vector3(1, 0, 0), y: new Vector3(0, 1, 0) }), []);
-  // jumping project by project: a short hop along the planet to stand in front of the next tag
+  // jumping section by section: a short hop along the planet to stand in front of the next collection's signpost
   const cursor = useRef(-1);
   const walked = useRef(false);
   const hop = useRef<null | { q0: Quaternion; q1: Quaternion; p0: number; t0: number; dur: number; lift: number }>(null);
   useEffect(() => { telemetry.tags = spots; telemetry.radius = R; telemetry.landed = false; telemetry.at = -1; input.jump = 0; }, [spots, R]);
 
   const startHop = (dir: number, t: number) => {
-    const n = spots.length;
-    const base = walked.current && near.current >= 0 ? near.current : cursor.current >= 0 ? cursor.current : near.current;
-    const target = base < 0 ? (dir > 0 ? 0 : n - 1) : (((base + dir) % n) + n) % n;
-    const s = spots[target];
+    const n = anchors.length;
     v.up.set(0, 1, 0).applyQuaternion(q.current);
-    // stand on our side of the tag, a couple of steps back, facing it
+    // after walking about, carry on from whichever section is closest
+    let base = cursor.current;
+    if (walked.current || base < 0) {
+      let best = Infinity; base = -1;
+      if (walked.current) anchors.forEach((a, i) => { const d = v.up.angleTo(a); if (d < best) { best = d; base = i; } });
+    }
+    const target = base < 0 ? (dir > 0 ? 0 : n - 1) : (((base + dir) % n) + n) % n;
+    const s = anchors[target];
+    // stand on our side of the signpost, a few steps back, facing it
     const toward = v.up.clone().addScaledVector(s, -v.up.dot(s));
     if (toward.lengthSq() < 1e-6) toward.copy(basis(s)[0]);
-    const stand = step(s, toward.normalize(), 2.3 / R);
+    const stand = step(s, toward.normalize(), 3.4 / R);
     const face = s.clone().addScaledVector(stand, -s.dot(stand)).normalize();
     const right = new Vector3().crossVectors(face, stand);
     const q1 = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(right, stand, face.clone().negate()));
@@ -368,7 +373,7 @@ function Astronaut({ R, spots, solid, hidden, onNear, onPick }: { R: number; spo
 
     if (input.jump) {
       const dir = input.jump; input.jump = 0;
-      if (ready && !input.frozen && spots.length) startHop(dir, t);
+      if (ready && !input.frozen && anchors.length) startHop(dir, t);
     }
     let lift = 0;
     if (hop.current) {
@@ -475,7 +480,7 @@ function World3D({ world, works, hidden, near, onNear, onPick }: Props & { near:
       {works.map((w, i) => <Tag key={w.key} work={w} spot={spots[i]} R={R} i={i} parts={parts} hidden={i === hidden} onPick={onPick} />)}
       {!works.length && <Beacon R={R} />}
       <Halo R={R} spots={spots} near={near} />
-      <Astronaut R={R} spots={spots} solid={solid} hidden={hidden} onNear={onNear} onPick={onPick} />
+      <Astronaut R={R} spots={spots} anchors={anchors} solid={solid} hidden={hidden} onNear={onNear} onPick={onPick} />
     </>
   );
 }
