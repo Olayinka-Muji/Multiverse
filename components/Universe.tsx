@@ -2,7 +2,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import gsap from "gsap";
 import { resetView, useViewMoved } from "./view";
 import { worlds } from "@/data/worlds";
@@ -15,8 +15,11 @@ export default function Universe() {
   const router = useRouter();
   const home = path === "/";
   const [webgl, setWebgl] = useState(false);
-  const [wanted, setWanted] = useState(false);
-  const moved = useViewMoved(); // load the 3D scene only once someone reaches the home page
+  const [wanted, setWanted] = useState(false); // load the 3D scene only once someone reaches the home page
+  const moved = useViewMoved();
+  const film = useSyncExternalStore(
+    (l) => { const o = new MutationObserver(l); o.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] }); return () => o.disconnect(); },
+    () => document.documentElement.classList.contains("intro-film"), () => false); // while the intro film plays, the solar system rests
   const [still, setStill] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -114,7 +117,7 @@ export default function Universe() {
     <>
       {webgl && wanted && (
         <div className="sky" style={{ visibility: home ? "visible" : "hidden", ...(band ? { top: band.top, bottom: band.bottom } : {}) }} aria-hidden>
-          <Scene active={active} selected={selected} still={still} paused={!home} flight={flight}
+          <Scene active={active} selected={selected} still={still} paused={!home} film={film} flight={flight}
             onHover={(id) => { if (!(touch && id !== null && id !== "sun")) setActive(id); }} onPick={pick} onSun={() => router.push("/about")} />
         </div>
       )}

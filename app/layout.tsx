@@ -21,7 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning className={`${display.variable} ${body.variable} ${tag.variable}`}>
       <head>
         {/* remember Starburst mode before the first paint, so the page never flashes light */}
-        <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('starburst')==='1')document.documentElement.classList.add('starburst')}catch(e){}try{if(location.pathname==='/')document.documentElement.classList.add('intro-on')}catch(e){}" }} />
+        <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('starburst')==='1')document.documentElement.classList.add('starburst')}catch(e){}try{if(location.pathname==='/')document.documentElement.classList.add('intro-on','intro-film')}catch(e){}" }} />
       </head>
       <body><Starfield /><Universe />{children}<StarburstToggle /><Intro /></body>
     </html>

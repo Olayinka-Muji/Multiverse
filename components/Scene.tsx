@@ -9,7 +9,7 @@ import { Label, Ships, useDisc } from "./Extras";
 import { changed, view, ZOOM_MAX, ZOOM_MIN } from "./view";
 
 type Props = {
-  active: string | null; selected: string | null; still: boolean; paused: boolean;
+  active: string | null; selected: string | null; still: boolean; paused: boolean; film?: boolean;
   flight: MutableRefObject<{ p: number }>;
   onHover: (id: string | null) => void; onPick: (id: string) => void; onSun: () => void;
 };
@@ -255,7 +255,7 @@ export default function Scene(props: Props) {
   const spin = useRef(0);
   const dark = useStarburst();
   return (
-    <Canvas dpr={[1, 1.5]} gl={{ powerPreference: "high-performance" }} onPointerMissed={() => props.onHover(null)} frameloop={props.paused ? "never" : "always"} camera={{ fov: 45, position: [0, 7, 13] }}>
+    <Canvas dpr={[1, 1.5]} gl={{ powerPreference: "high-performance" }} onPointerMissed={() => props.onHover(null)} frameloop={props.paused ? "never" : props.film ? "demand" : "always"} camera={{ fov: 45, position: [0, 7, 13] }}>
       <ambientLight intensity={1.35} />
       <directionalLight position={[-6, 9, 7]} intensity={1.7} />
       {!dark && <points><bufferGeometry><bufferAttribute attach="attributes-position" args={[stars, 3]} /></bufferGeometry><pointsMaterial size={0.06} color="#2A211A" transparent opacity={0.5} /></points>}

@@ -164,6 +164,7 @@ export default function Starfield() {
 
     function frame(now: number) {
       raf = requestAnimationFrame(frame);
+      if (document.documentElement.classList.contains("intro-film")) return; // the intro has its own sky
       if (document.hidden) { last = now; return; }
       const dt = Math.min((now - (last || now)) / 1000, 0.05); last = now;
       draw(now / 1000, dt);
