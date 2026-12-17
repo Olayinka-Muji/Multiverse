@@ -1,0 +1,380 @@
+"use client";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
+import {
+  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, ExtrudeGeometry, Group,
+  InstancedMesh, MathUtils, Mesh, MeshStandardMaterial, Object3D, PMREMGenerator, Quaternion, Shape, SRGBColorSpace, Sprite,
+  Texture, TextureLoader, TorusGeometry, Vector3,
+} from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { makeGlow, makeSunDisc, makeTexture } from "../texture";
+import { worlds, type World } from "@/data/worlds";
+import type { Work } from "@/data/works";
+import { input, telemetry } from "./input";
+
+type Props = { world: World; works: Work[]; hidden: number; onNear: (i: number) => void; onPick: (i: number) => void };
+
+const EYE = 1.55;
+const SUN_DIR = new Vector3(0.55, 0.62, -0.56).normalize();
+
+// ── where things stand ──────────────────────────────────────────
+function fib(n: number) {
+  const out: Vector3[] = [], g = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < n; i++) { const y = 1 - (i / (n - 1)) * 2, r = Math.sqrt(1 - y * y); out.push(new Vector3(Math.cos(g * i) * r, y, Math.sin(g * i) * r)); }
+  return out;
+}
+function step(n: Vector3, dir: Vector3, angle: number) { return n.clone().multiplyScalar(Math.cos(angle)).addScaledVector(dir, Math.sin(angle)).normalize(); }
+function basis(n: Vector3) {
+  const a = Math.abs(n.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0);
+  const t1 = new Vector3().crossVectors(n, a).normalize();
+  return [t1, new Vector3().crossVectors(n, t1).normalize()];
+}
+
+export function layout(works: Work[]) {
+  const R = works.length ? Math.max(9, Math.sqrt(works.length) * 2.7) : 8;
+  const groups = [...new Set(works.map((w) => w.group))];
+  const north = new Vector3(0, 1, 0);
+  // the first group stands just ahead of where you land; the rest spread around the planet
+  const anchors: Vector3[] = [];
+  if (groups.length) anchors.push(step(north, new Vector3(0, 0, -1), 8 / R));
+  const cands = fib(240);
+  while (anchors.length < groups.length) {
+    let best = cands[0], bestScore = -1;
+    for (const c of cands) {
+      const score = Math.min(c.angleTo(north) * 0.8, ...anchors.map((a) => c.angleTo(a)));
+      if (score > bestScore) { bestScore = score; best = c; }
+    }
+    anchors.push(best.clone());
+  }
+  const spots = works.map((w) => {
+    const gi = groups.indexOf(w.group), i = works.filter((x) => x.group === w.group).indexOf(w);
+    const a = anchors[gi], [t1, t2] = basis(a);
+    const d = 2.1 + 1.7 * Math.sqrt(i), th = i * 2.39996 + gi;
+    const dir = t1.clone().multiplyScalar(Math.cos(th)).addScaledVector(t2, Math.sin(th));
+    return step(a, dir, d / R);
+  });
+  return { R, groups, anchors, spots };
+}
+
+// ── pieces ───────────────────────────────────────────────────────
+function useEnvironment() {
+  const { gl, scene } = useThree();
+  useEffect(() => {
+    const pm = new PMREMGenerator(gl);
+    const env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = env;
+    return () => { env.dispose(); pm.dispose(); scene.environment = null; };
+  }, [gl, scene]);
+}
+
+function Planet({ world, R }: { world: World; R: number }) {
+  const map = useMemo(() => makeTexture(world.colour, world.surface, 2), [world]);
+  const air = useRef<Mesh>(null);
+  // the glow of the atmosphere only shows from orbit; standing inside it would cover the whole view for nothing
+  useFrame(({ camera }) => { if (air.current) air.current.visible = camera.position.length() > R * 1.06 + 0.5; });
+  const tint = useMemo(() => new Color(world.colour).lerp(new Color("#9fb6ff"), 0.45), [world]);
+  return (
+    <group>
+      <mesh>
+        <sphereGeometry args={[R, 128, 96]} />
+        <meshLambertMaterial map={map} />
+      </mesh>
+      <mesh ref={air} scale={1.06}>
+        <sphereGeometry args={[R, 64, 48]} />
+        <meshBasicMaterial color={tint} transparent opacity={0.07} side={BackSide} blending={AdditiveBlending} depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
+function Rocks({ world, R, avoid }: { world: World; R: number; avoid: Vector3[] }) {
+  const ref = useRef<InstancedMesh>(null);
+  const count = Math.round(R * 9);
+  useEffect(() => {
+    const m = ref.current!; const o = new Object3D(); let k = 0, seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let tries = 0; k < count && tries < count * 6; tries++) {
+      const n = new Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize();
+      if (avoid.some((a) => a.angleTo(n) * R < 1.4) || Math.acos(MathUtils.clamp(n.y, -1, 1)) * R < 3.2) continue;
+      const s = 0.08 + Math.pow(rnd(), 3) * 0.55;
+      o.position.copy(n).multiplyScalar(R - s * 0.25);
+      o.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), n);
+      o.rotateY(rnd() * 6.28); o.rotateX(rnd() * 0.6);
+      o.scale.set(s, s * (0.6 + rnd() * 0.5), s);
+      o.updateMatrix(); m.setMatrixAt(k++, o.matrix);
+    }
+    m.count = k; m.instanceMatrix.needsUpdate = true;
+  }, [R, avoid, count]);
+  const colour = useMemo(() => new Color(world.colour).multiplyScalar(0.45), [world]);
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, count]}>
+      <dodecahedronGeometry args={[1, 0]} />
+      <meshStandardMaterial color={colour} roughness={1} flatShading />
+    </instancedMesh>
+  );
+}
+
+function Sky({ world }: { world: World }) {
+  const stars = useMemo(() => {
+    const g = new BufferGeometry(), n = 2600, p = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const v = new Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize().multiplyScalar(380); p.set([v.x, v.y, v.z], i * 3); }
+    g.setAttribute("position", new BufferAttribute(p, 3));
+    return g;
+  }, []);
+  const disc = useMemo(() => makeSunDisc(), []);
+  const glow = useMemo(() => makeGlow("rgba(255,190,90,.9)"), []);
+  // the other verses hang in the sky
+  const others = useMemo(() => worlds.filter((w) => w.id !== world.id).map((w, i, all) => {
+    const a = (i / all.length) * Math.PI * 2 + 0.6;
+    return { w, pos: new Vector3(Math.cos(a) * 150, 40 + Math.sin(a * 2) * 30, Math.sin(a) * 150), map: makeTexture(w.colour, w.surface, 1) };
+  }), [world]);
+  return (
+    <group>
+      <points geometry={stars}><pointsMaterial size={1.1} sizeAttenuation={false} color="#e9e6ff" transparent opacity={0.85} depthWrite={false} /></points>
+      <sprite position={SUN_DIR.clone().multiplyScalar(300)} scale={70}><spriteMaterial map={glow} color="#ffb060" transparent opacity={0.8} depthWrite={false} blending={AdditiveBlending} /></sprite>
+      <sprite position={SUN_DIR.clone().multiplyScalar(299)} scale={30}><spriteMaterial map={disc} transparent depthWrite={false} /></sprite>
+      {others.map(({ w, pos, map }) => (
+        <mesh key={w.id} position={pos}><sphereGeometry args={[w.size * 9, 32, 24]} /><meshStandardMaterial map={map} roughness={0.9} /></mesh>
+      ))}
+    </group>
+  );
+}
+
+// a metal dog tag on a post, with the work printed on both faces
+const TAG_W = 0.66, TAG_H = 0.9, TAG_D = 0.03;
+function tagShape() {
+  const s = new Shape(), w = TAG_W / 2, h = TAG_H / 2, r = 0.11;
+  s.moveTo(-w + r, -h); s.lineTo(w - r, -h); s.quadraticCurveTo(w, -h, w, -h + r); s.lineTo(w, h - r); s.quadraticCurveTo(w, h, w - r, h);
+  s.lineTo(-w + r, h); s.quadraticCurveTo(-w, h, -w, h - r); s.lineTo(-w, -h + r); s.quadraticCurveTo(-w, -h, -w + r, -h);
+  const hole = new Shape(); hole.absarc(0, h - 0.075, 0.035, 0, Math.PI * 2, true); s.holes.push(hole);
+  return s;
+}
+function useParts() {
+  return useMemo(() => {
+    const plate = new ExtrudeGeometry(tagShape(), { depth: TAG_D, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2, curveSegments: 8 });
+    plate.translate(0, 0, -TAG_D / 2);
+    const post = new CylinderGeometry(0.035, 0.05, 2.2, 8); post.translate(0, 1.1, 0);
+    const arm = new CylinderGeometry(0.025, 0.025, 0.55, 6); arm.rotateZ(Math.PI / 2); arm.translate(0.26, 2.12, 0);
+    const chain = new CylinderGeometry(0.008, 0.008, 0.2, 4); chain.translate(0.5, 2.02, 0);
+    const ring = new TorusGeometry(0.045, 0.01, 6, 12); ring.translate(0.5, 1.92, 0);
+    const stand = mergeGeometries([post, arm, chain, ring])!;
+    const metal = new MeshStandardMaterial({ color: "#d6d9de", metalness: 0.9, roughness: 0.28 });
+    const dark = new MeshStandardMaterial({ color: "#3a3734", metalness: 0.6, roughness: 0.5 });
+    return { plate, stand, metal, dark };
+  }, []);
+}
+
+function cover(t: Texture, aspect: number) {
+  const img = t.image as { width: number; height: number };
+  const a = img.width / img.height;
+  if (a > aspect) { t.repeat.set(aspect / a, 1); t.offset.set((1 - aspect / a) / 2, 0); } else { t.repeat.set(1, a / aspect); t.offset.set(0, (1 - a / aspect) / 2); }
+  t.colorSpace = SRGBColorSpace; t.needsUpdate = true;
+}
+
+function Tag({ work, spot, R, i, parts, hidden, onPick }: { work: Work; spot: Vector3; R: number; i: number; parts: ReturnType<typeof useParts>; hidden: boolean; onPick: (i: number) => void }) {
+  const swing = useRef<Group>(null);
+  const [front, back] = useMemo(() => {
+    const t = new TextureLoader().load(work.tag, (tx) => { cover(tx, 0.52 / 0.7); cover(b, 0.52 / 0.7); });
+    const b = t.clone();
+    return [t, b];
+  }, [work.tag]);
+  const q = useMemo(() => new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), spot).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (i * 1.7) % 6.28)), [spot, i]);
+  useFrame(({ clock }) => {
+    const g = swing.current; if (!g) return;
+    const t = clock.elapsedTime;
+    g.rotation.y = Math.sin(t * 0.5 + i) * 0.7;
+    g.rotation.z = Math.sin(t * 1.3 + i * 2) * 0.05;
+  });
+  return (
+    <group position={spot.clone().multiplyScalar(R)} quaternion={q}>
+      <mesh geometry={parts.stand} material={parts.dark} />
+      <group position={[0.5, 1.92, 0]}>
+        <group ref={swing} visible={!hidden}>
+          <group position={[0, -TAG_H / 2 + 0.02, 0]}
+            onClick={(e) => { e.stopPropagation(); if (e.distance < 7) onPick(i); }}
+            onPointerOver={() => { document.body.style.cursor = "pointer"; }} onPointerOut={() => { document.body.style.cursor = ""; }}>
+            <mesh geometry={parts.plate} material={parts.metal} />
+            <mesh position={[0, -0.04, TAG_D / 2 + 0.014]}><planeGeometry args={[0.52, 0.7]} /><meshBasicMaterial map={front} toneMapped={false} /></mesh>
+            <mesh position={[0, -0.04, -TAG_D / 2 - 0.014]} rotation={[0, Math.PI, 0]}><planeGeometry args={[0.52, 0.7]} /><meshBasicMaterial map={back} toneMapped={false} /></mesh>
+          </group>
+        </group>
+      </group>
+    </group>
+  );
+}
+
+function sign(text: string, sub: string) {
+  const c = document.createElement("canvas"); c.width = 512; c.height = 160;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#14110f"; g.fillRect(0, 0, 512, 160);
+  g.strokeStyle = "rgba(255,255,255,.25)"; g.lineWidth = 3; g.strokeRect(8, 8, 496, 144);
+  g.fillStyle = "#f3eee6"; g.textAlign = "center";
+  let size = 46; g.font = `500 ${size}px Axiforma, sans-serif`;
+  while (g.measureText(text.toUpperCase()).width > 460 && size > 20) { size -= 2; g.font = `500 ${size}px Axiforma, sans-serif`; }
+  g.fillText(text.toUpperCase(), 256, 80);
+  g.fillStyle = "#e0b36a"; g.font = "500 24px Axiforma, sans-serif"; g.fillText(sub, 256, 124);
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
+}
+function Signpost({ at, R, text, sub }: { at: Vector3; R: number; text: string; sub: string }) {
+  const map = useMemo(() => sign(text, sub), [text, sub]);
+  const q = useMemo(() => new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), at), [at]);
+  const board = useRef<Group>(null);
+  // the board always turns to face you
+  useFrame(({ camera }) => {
+    const b = board.current; if (!b) return;
+    const local = b.parent!.worldToLocal(camera.position.clone());
+    b.rotation.y = Math.atan2(local.x, local.z);
+  });
+  return (
+    <group position={at.clone().multiplyScalar(R)} quaternion={q}>
+      <mesh position={[0, 1.2, 0]}><cylinderGeometry args={[0.05, 0.07, 2.4, 8]} /><meshStandardMaterial color="#2a2522" roughness={0.6} metalness={0.4} /></mesh>
+      <group ref={board} position={[0, 2.55, 0]}>
+        <mesh><boxGeometry args={[2.3, 0.72, 0.06]} /><meshStandardMaterial color="#14110f" roughness={0.7} /></mesh>
+        <mesh position={[0, 0, 0.032]}><planeGeometry args={[2.24, 0.7]} /><meshBasicMaterial map={map} toneMapped={false} /></mesh>
+        <mesh position={[0, 0, -0.032]} rotation={[0, Math.PI, 0]}><planeGeometry args={[2.24, 0.7]} /><meshBasicMaterial map={map} toneMapped={false} /></mesh>
+      </group>
+    </group>
+  );
+}
+
+function Beacon({ R }: { R: number }) {
+  const at = useMemo(() => step(new Vector3(0, 1, 0), new Vector3(0, 0, -1), 6 / R), [R]);
+  const q = useMemo(() => new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), at), [at]);
+  const lamp = useRef<Sprite>(null);
+  const glow = useMemo(() => makeGlow("rgba(255,60,40,.95)"), []);
+  useFrame(({ clock }) => { if (lamp.current) lamp.current.material.opacity = 0.35 + 0.65 * Math.max(0, Math.sin(clock.elapsedTime * 3)); });
+  return (
+    <group position={at.clone().multiplyScalar(R)} quaternion={q}>
+      <mesh position={[0, 1.3, 0]}><cylinderGeometry args={[0.04, 0.06, 2.6, 8]} /><meshStandardMaterial color="#cfd2d6" metalness={0.9} roughness={0.3} /></mesh>
+      <mesh position={[0.36, 2.35, 0]}><planeGeometry args={[0.7, 0.45]} /><meshStandardMaterial color="#A00000" side={2} /></mesh>
+      <sprite ref={lamp} position={[0, 2.7, 0]} scale={0.9}><spriteMaterial map={glow} color="#ff3020" transparent depthWrite={false} blending={AdditiveBlending} /></sprite>
+    </group>
+  );
+}
+
+// ── the astronaut ────────────────────────────────────────────────
+function Astronaut({ R, spots, solid, hidden, onNear, onPick }: { R: number; spots: Vector3[]; solid: Vector3[]; hidden: number; onNear: (i: number) => void; onPick: (i: number) => void }) {
+  const q = useRef(new Quaternion());
+  const pitch = useRef(-1.25);
+  const born = useRef(-1);
+  const near = useRef(-2);
+  const calm = useMemo(() => typeof window !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches, []);
+  const v = useMemo(() => ({ up: new Vector3(), d: new Vector3(), axis: new Vector3(), rot: new Quaternion(), pq: new Quaternion(), fwd: new Vector3(), to: new Vector3(), x: new Vector3(1, 0, 0), y: new Vector3(0, 1, 0) }), []);
+  useEffect(() => { telemetry.tags = spots; telemetry.radius = R; telemetry.landed = false; }, [spots, R]);
+
+  useFrame(({ camera, clock }, dtRaw) => {
+    const dt = Math.min(dtRaw, 1 / 20), t = clock.elapsedTime;
+    if (born.current < 0) born.current = t;
+    const land = Math.min(1, (t - born.current) / (calm ? 0.6 : 2.8));
+    const ease = 1 - Math.pow(1 - land, 3);
+    const ready = land >= 1;
+    if (ready && !telemetry.landed) telemetry.landed = true;
+
+    let fwd = 0, strafe = 0, turn = 0, run = 1;
+    if (ready && !input.frozen) {
+      const k = input.keys;
+      if (k.has("w") || k.has("arrowup")) fwd += 1;
+      if (k.has("s") || k.has("arrowdown")) fwd -= 1;
+      if (k.has("a")) strafe -= 1;
+      if (k.has("d")) strafe += 1;
+      if (k.has("arrowleft")) turn += 1;
+      if (k.has("arrowright")) turn -= 1;
+      if (k.has("shift")) run = 1.7;
+      fwd += -input.joy.y; turn += -input.joy.x * 0.9;
+      // drag to look around
+      q.current.multiply(v.rot.setFromAxisAngle(v.y, -input.look.x * 0.0042));
+      pitch.current = MathUtils.clamp(pitch.current - input.look.y * 0.0036, -1.15, 0.85);
+    }
+    input.look.x = input.look.y = 0;
+    if (turn) q.current.multiply(v.rot.setFromAxisAngle(v.y, turn * 1.9 * dt));
+    const moving = ready && (fwd || strafe);
+    if (moving) {
+      v.d.set(strafe, 0, -fwd).normalize().multiplyScalar(4.2 * run * dt).applyQuaternion(q.current);
+      v.up.set(0, 1, 0).applyQuaternion(q.current);
+      v.axis.crossVectors(v.up, v.d);
+      const len = v.axis.length();
+      if (len > 1e-6) q.current.premultiply(v.rot.setFromAxisAngle(v.axis.divideScalar(len), v.d.length() / R));
+    }
+    // posts are solid: step around them
+    v.up.set(0, 1, 0).applyQuaternion(q.current);
+    for (const s of solid) {
+      const gap = v.up.angleTo(s) * R;
+      if (gap < 1.15) { // posts, the tags swinging off them, and signposts
+        v.axis.crossVectors(s, v.up); const l = v.axis.length();
+        if (l > 1e-6) q.current.premultiply(v.rot.setFromAxisAngle(v.axis.divideScalar(l), (1.15 - gap) / R));
+      }
+    }
+    q.current.normalize();
+    if (!ready) pitch.current = MathUtils.lerp(-1.3, -0.12, ease);
+
+    const bob = moving && !calm ? Math.sin(t * 9 * run) * 0.045 : 0;
+    const height = ready ? EYE + bob : MathUtils.lerp(36, EYE, ease);
+    v.up.set(0, 1, 0).applyQuaternion(q.current);
+    camera.position.copy(v.up).multiplyScalar(R + height);
+    camera.quaternion.copy(q.current).multiply(v.pq.setFromAxisAngle(v.x, pitch.current));
+
+    telemetry.up.copy(v.up);
+    telemetry.forward.set(0, 0, -1).applyQuaternion(q.current);
+    telemetry.right.set(1, 0, 0).applyQuaternion(q.current);
+
+    // the closest tag you are facing can be picked up
+    let best = -1, bestD = 3.4;
+    if (ready) {
+      camera.getWorldDirection(v.fwd);
+      spots.forEach((s, i) => {
+        if (i === hidden) return;
+        const d = v.up.angleTo(s) * R;
+        if (d < bestD) {
+          v.to.copy(s).multiplyScalar(R).addScaledVector(s, 1.45).sub(camera.position).normalize();
+          if (v.to.dot(v.fwd) > 0.45) { best = i; bestD = d; }
+        }
+      });
+    }
+    if (best !== near.current) { near.current = best; onNear(best); }
+    if (input.pickNow) { input.pickNow = false; if (best >= 0 && !input.frozen) onPick(best); }
+  });
+  return null;
+}
+
+function Halo({ R, spots, near }: { R: number; spots: Vector3[]; near: number }) {
+  const glow = useMemo(() => makeGlow("rgba(255,225,170,.9)"), []);
+  const s = near >= 0 ? spots[near] : null;
+  if (!s) return null;
+  return (
+    <sprite position={s.clone().multiplyScalar(R + 1.45)} scale={1.8}>
+      <spriteMaterial map={glow} color="#ffd9a0" transparent opacity={0.55} depthWrite={false} blending={AdditiveBlending} />
+    </sprite>
+  );
+}
+
+function World3D({ world, works, hidden, near, onNear, onPick }: Props & { near: number }) {
+  useEnvironment();
+  const { R, groups, anchors, spots } = useMemo(() => layout(works), [works]);
+  const parts = useParts();
+  const avoid = useMemo(() => [...spots, ...anchors], [spots, anchors]);
+  const solid = useMemo(() => (works.length ? [...spots, ...anchors] : [step(new Vector3(0, 1, 0), new Vector3(0, 0, -1), 6 / R)]), [spots, anchors, works.length, R]);
+  return (
+    <>
+      <color attach="background" args={["#03040a"]} />
+      <hemisphereLight args={["#b9c4ff", "#2a1a12", 0.55]} />
+      <directionalLight position={SUN_DIR.clone().multiplyScalar(50)} intensity={2.4} color="#ffe2c0" />
+      <Sky world={world} />
+      <Planet world={world} R={R} />
+      <Rocks world={world} R={R} avoid={avoid} />
+      {groups.map((g, k) => <Signpost key={g} at={anchors[k]} R={R} text={g} sub={`${works.filter((w) => w.group === g).length} tags`} />)}
+      {works.map((w, i) => <Tag key={w.key} work={w} spot={spots[i]} R={R} i={i} parts={parts} hidden={i === hidden} onPick={onPick} />)}
+      {!works.length && <Beacon R={R} />}
+      <Halo R={R} spots={spots} near={near} />
+      <Astronaut R={R} spots={spots} solid={solid} hidden={hidden} onNear={onNear} onPick={onPick} />
+    </>
+  );
+}
+
+export default function LandScene(props: Props & { near: number }) {
+  return (
+    <Canvas dpr={[1, 1.25]} camera={{ fov: 62, near: 0.05, far: 900, position: [0, 40, 0] }} gl={{ powerPreference: "high-performance", antialias: true }}>
+      <World3D {...props} />
+    </Canvas>
+  );
+}

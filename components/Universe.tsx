@@ -39,7 +39,7 @@ export default function Universe() {
     let frame = 0;
     const tick = () => {
       const t = (performance.now() - start) / 2200;
-      const ready = pathRef.current.startsWith("/worlds");
+      const ready = pathRef.current.startsWith("/land") || pathRef.current.startsWith("/worlds");
       const value = Math.min(ready ? 100 : 92, Math.round(100 * (1 - Math.pow(1 - Math.min(t, 1), 3))));
       setPct(value);
       if (value >= 100) {
@@ -93,7 +93,7 @@ export default function Universe() {
 
   function go(id: string) {
     if (selected && home && flight.current.p > 0) return;
-    const url = `/worlds/${id}`;
+    const url = `/land/${id}`; // land on the planet (the old page is its Gallery view)
     if (!webgl || still) return router.push(url);
     setSelected(id);
     gsap.to(flight.current, { p: 1, duration: 1.5, ease: "power3.inOut" });
@@ -163,8 +163,8 @@ export default function Universe() {
         <div className="cinema" data-out={cinema.out} aria-hidden>
           <i className="bar top" /><i className="bar bottom" />
           <div className="reel">
-            <small>Entering</small>
-            <h2>{cinema.name.split("-")[0]}-<em>{cinema.name.split("-")[1]}</em></h2>
+            <small>Landing on</small>
+            <h2><em>{cinema.name}</em></h2>
             <div className="line"><b style={{ width: `${pct}%` }} /></div>
             <span>{String(pct).padStart(3, "0")}</span>
           </div>

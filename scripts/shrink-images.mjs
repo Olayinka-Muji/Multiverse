@@ -1,4 +1,4 @@
-// Makes light .webp copies of every poster: /public/thumbs (grid) and /public/full (viewer).
+// Makes light .webp copies of every poster: /public/thumbs (grid), /public/full (viewer) and /public/tags (the dog tags on each planet).
 // Run once after adding posters:  node scripts/shrink-images.mjs
 import sharp from "sharp";
 import { readdir, mkdir, stat } from "node:fs/promises";
@@ -8,6 +8,7 @@ const roots = ["public/design", "public/case"];
 const jobs = [
   { dir: "public/thumbs", width: 720, height: 1100, quality: 76 },
   { dir: "public/full", width: 1600, height: 2000, quality: 84 },
+  { dir: "public/tags", width: 320, height: 440, quality: 72 },
 ];
 
 for (const root of roots) {
