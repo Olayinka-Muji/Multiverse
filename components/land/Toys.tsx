@@ -3,8 +3,9 @@
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import {
-  BoxGeometry, CanvasTexture, CircleGeometry, Group, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3,
+  BoxGeometry, CanvasTexture, CircleGeometry, Group, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3,
 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { telemetry } from "./input";
 
 const Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
@@ -24,46 +25,79 @@ const shadowGeo = new CircleGeometry(0.5, 20);
 const shadowMat = new MeshBasicMaterial({ color: "#000", transparent: true, opacity: 0.32, depthWrite: false });
 const pointer = { over: () => { document.body.style.cursor = "pointer"; }, out: () => { document.body.style.cursor = ""; } };
 
-// ── The Creative Block: letter blocks you can kick about ─────────
+// ── The Creative Block: concrete blocks you can kick about ───────
+// Hollow concrete building blocks (two cores, like a real one), each spray-painted with a letter of CREATIVE BLOCK.
 const WORDS = ["CREATIVE", "BLOCK"];
-const COLOURS = ["#A00000", "#e0b36a", "#f3eee6", "#1d2a4a", "#6fae98"];
+const PAINT = ["#d1241a", "#f2c14e", "#f3eee6", "#3a7bd5", "#2fb37a"];
+const BX = 0.39, BY = 0.19, BZ = 0.19; // half sizes: long, tall, deep
+const HALF = [BX, BX, BY, BY, BZ, BZ];   // matches AXES
 
-function letter(ch: string, bg: string) {
-  const c = document.createElement("canvas"); c.width = c.height = 128;
+function concrete() {
+  const c = document.createElement("canvas"); c.width = c.height = 256;
   const g = c.getContext("2d")!;
-  g.fillStyle = bg; g.fillRect(0, 0, 128, 128);
-  g.strokeStyle = "rgba(0,0,0,.22)"; g.lineWidth = 6; g.strokeRect(9, 9, 110, 110);
-  const light = bg === "#f3eee6" || bg === "#e0b36a" || bg === "#6fae98";
-  g.fillStyle = light ? "#14110f" : "#f3eee6";
-  g.font = "900 82px system-ui, 'Segoe UI', Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-  g.fillText(ch, 64, 70);
+  g.fillStyle = "#9b9a96"; g.fillRect(0, 0, 256, 256);
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 9000; i++) { // grit
+    const l = 120 + rnd() * 70 | 0; g.fillStyle = `rgba(${l},${l - 2},${l - 6},${0.25 + rnd() * 0.4})`;
+    g.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 2, 1 + rnd() * 2);
+  }
+  for (let i = 0; i < 160; i++) { // air pockets
+    g.fillStyle = `rgba(60,58,55,${0.35 + rnd() * 0.4})`; g.beginPath(); g.arc(rnd() * 256, rnd() * 256, 0.6 + rnd() * 1.8, 0, 7); g.fill();
+  }
+  for (let i = 0; i < 5; i++) { // stains
+    const x = rnd() * 256, y = rnd() * 256, r = 30 + rnd() * 60, grd = g.createRadialGradient(x, y, 0, x, y, r);
+    grd.addColorStop(0, "rgba(80,76,70,.16)"); grd.addColorStop(1, "rgba(80,76,70,0)"); g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
+  }
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
+}
+// a spray-painted letter with a soft overspray and a couple of drips
+function sprayed(ch: string, colour: string) {
+  const c = document.createElement("canvas"); c.width = 256; c.height = 128;
+  const g = c.getContext("2d")!;
+  g.font = "900 104px Impact, 'Arial Black', system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillStyle = colour; g.shadowColor = colour; g.shadowBlur = 9;
+  g.fillText(ch, 128, 66); g.shadowBlur = 0; g.fillText(ch, 128, 66);
+  g.strokeStyle = colour; g.lineCap = "round";
+  for (const [x, len, w] of [[112, 26, 3], [146, 16, 2.4]]) { g.lineWidth = w; g.beginPath(); g.moveTo(x, 100); g.lineTo(x, 100 + len); g.stroke(); g.beginPath(); g.arc(x, 100 + len, w * 0.9, 0, 7); g.fillStyle = colour; g.fill(); }
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; return t;
 }
+// two long faces, two ends and the web between the cores; open at top and bottom
+function hollowBlock() {
+  const wall = 0.055, parts: BoxGeometry[] = [];
+  for (const z of [-1, 1]) { const b = new BoxGeometry(BX * 2, BY * 2, wall); b.translate(0, 0, z * (BZ - wall / 2)); parts.push(b); }
+  for (const x of [-1, 0, 1]) { const b = new BoxGeometry(x ? wall * 1.3 : wall, BY * 2, BZ * 2 - wall * 2); b.translate(x * (BX - wall * 0.65), 0, 0); parts.push(b); }
+  return mergeGeometries(parts)!;
+}
 
-type Block = { n: Vector3; vel: Vector3; h: number; vh: number; s: number; q: Quaternion; axis: Vector3; w: number; spin: number };
+type Block = { n: Vector3; vel: Vector3; h: number; vh: number; q: Quaternion; axis: Vector3; w: number; half: number };
+const REACH = 0.5; // collision radius of a block lying flat
 
 export function Blocks({ at, R, solid }: { at: Vector3; R: number; solid: Vector3[] }) {
-  const meshes = useRef<(Mesh | null)[]>([]);
+  const roots = useRef<(Group | null)[]>([]);
   const shadows = useRef<(Mesh | null)[]>([]);
-  const box = useMemo(() => new BoxGeometry(1, 1, 1), []);
-  const { blocks, mats } = useMemo(() => {
+  const { geo, stone, plane } = useMemo(() => ({
+    geo: hollowBlock(),
+    stone: new MeshStandardMaterial({ map: concrete(), roughness: 0.96, metalness: 0, color: "#d8d6d0" }),
+    plane: new PlaneGeometry(BX * 1.7, BY * 1.6),
+  }), []);
+  const { blocks, paints } = useMemo(() => {
     const [t1, t2] = basis(at);
-    const blocks: Block[] = [], mats: MeshStandardMaterial[] = [];
+    const blocks: Block[] = [], paints: MeshStandardMaterial[] = [];
     let k = 0;
     WORDS.forEach((word, row) => {
-      const across = row === 0 ? 1.5 : -1.5;
+      const across = row === 0 ? 1.6 : -1.6;
       [...word].forEach((ch, i) => {
-        const x = (i - (word.length - 1) / 2) * 0.78;
-        const p = at.clone().multiplyScalar(R).addScaledVector(t1, x).addScaledVector(t2, across + Math.sin(i * 1.7) * 0.12);
-        const n = p.normalize();
-        const s = 0.56 + ((k * 37) % 10) * 0.012;
-        const q = new Quaternion().setFromUnitVectors(Y, n).multiply(new Quaternion().setFromAxisAngle(Y, Math.sin(k * 2.3) * 0.25));
-        blocks.push({ n, vel: new Vector3(), h: 0, vh: 0, s, q, axis: new Vector3(1, 0, 0), w: 0, spin: 0 });
-        mats.push(new MeshStandardMaterial({ map: letter(ch, COLOURS[k % COLOURS.length]), roughness: 0.55, metalness: 0.05 }));
+        const x = (i - (word.length - 1) / 2) * 0.95;
+        const n = at.clone().multiplyScalar(R).addScaledVector(t1, x).addScaledVector(t2, across + Math.sin(i * 1.7) * 0.1).normalize();
+        // long side along the row, so the letters read across it
+        const tx = t1.clone().addScaledVector(n, -t1.dot(n)).normalize(), tz = new Vector3().crossVectors(tx, n);
+        const q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(tx, n, tz)).multiply(new Quaternion().setFromAxisAngle(Y, Math.sin(k * 2.3) * 0.12));
+        blocks.push({ n, vel: new Vector3(), h: 0, vh: 0, q, axis: new Vector3(1, 0, 0), w: 0, half: BY });
+        paints.push(new MeshStandardMaterial({ map: sprayed(ch, PAINT[k % PAINT.length]), transparent: true, roughness: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
         k++;
       });
     });
-    return { blocks, mats };
+    return { blocks, paints };
   }, [at, R]);
   const v = useMemo(() => ({ a: new Vector3(), b: new Vector3(), axis: new Vector3(), rot: new Quaternion(), m: new Vector3(), best: new Vector3() }), []);
 
@@ -72,40 +106,39 @@ export function Blocks({ at, R, solid }: { at: Vector3; R: number; solid: Vector
     if (e.delta > 8 || e.distance > 12) return; // a drag to look around, or too far away
     const b = blocks[i];
     away(b.n, v.a.copy(e.camera.position).normalize(), v.b);
-    b.vel.addScaledVector(v.b, 3.4);
-    b.vh = 4.6 + Math.random() * 1.2;
+    b.vel.addScaledVector(v.b, 2.6);
+    b.vh = 3.4 + Math.random() * 0.9; // concrete is heavy: lower kicks than a toy block
     b.axis.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
-    b.w = 7 + Math.random() * 5;
+    b.w = 5 + Math.random() * 3;
   };
 
   useFrame((_, dtRaw) => {
     const dt = Math.min(dtRaw, 1 / 30), up = telemetry.up;
     for (const b of blocks) {
-      // the astronaut walks into it: it gets shoved along
-      const d = b.n.angleTo(up) * R, reach = b.s / 2 + 0.42;
-      if (d < reach && b.h < 0.7) {
+      // the astronaut walks into it: it gets shoved along the ground
+      const d = b.n.angleTo(up) * R;
+      if (d < REACH + 0.4 && b.h < 0.6) {
         away(b.n, up, v.a);
         const along = b.vel.dot(v.a);
-        if (along < 3.2) b.vel.addScaledVector(v.a, 3.2 - along);
-        if (b.h === 0 && b.vh === 0) { b.vh = 1.4; b.axis.crossVectors(b.n, v.a).normalize(); b.w = 5; }
+        if (along < 2.4) b.vel.addScaledVector(v.a, 2.4 - along);
       }
       // posts and signposts are solid
       for (const s of solid) {
-        const ds = b.n.angleTo(s) * R, min = b.s / 2 + 0.14;
+        const ds = b.n.angleTo(s) * R, min = REACH * 0.8;
         if (ds < min && b.h < 2.2) {
           away(b.n, s, v.a);
           const into = b.vel.dot(v.a);
-          if (into < 0) b.vel.addScaledVector(v.a, -into * 1.6);
+          if (into < 0) b.vel.addScaledVector(v.a, -into * 1.4);
           v.axis.crossVectors(b.n, v.a).normalize();
           b.n.applyQuaternion(v.rot.setFromAxisAngle(v.axis, (min - ds) / R));
         }
       }
-      // gravity, bounce and friction
-      b.vh -= 13 * dt; b.h += b.vh * dt;
+      // gravity, a dull bounce, and grinding friction
+      b.vh -= 14 * dt; b.h += b.vh * dt;
       if (b.h <= 0) {
         b.h = 0;
-        b.vh = b.vh < -2 ? -b.vh * 0.32 : 0;
-        b.vel.multiplyScalar(Math.exp(-2.6 * dt)); b.w *= Math.exp(-6 * dt);
+        b.vh = b.vh < -2.5 ? -b.vh * 0.18 : 0;
+        b.vel.multiplyScalar(Math.exp(-4.2 * dt)); b.w *= Math.exp(-8 * dt);
       }
       // slide along the curved ground, carrying its turn with it
       const speed = b.vel.length();
@@ -113,13 +146,14 @@ export function Blocks({ at, R, solid }: { at: Vector3; R: number; solid: Vector
         v.axis.crossVectors(b.n, b.vel).normalize();
         v.rot.setFromAxisAngle(v.axis, (speed * dt) / R);
         b.n.applyQuaternion(v.rot).normalize(); b.vel.applyQuaternion(v.rot); b.q.premultiply(v.rot);
-        b.vel.addScaledVector(b.n, -b.vel.dot(b.n)); // keep it flat to the ground
+        b.vel.addScaledVector(b.n, -b.vel.dot(b.n));
       }
       if (b.w > 0.05) b.q.multiply(v.rot.setFromAxisAngle(b.axis, b.w * dt));
-      // on the ground it settles flat on whichever face is lowest
+      // which face is down decides how high it sits; on the ground it settles flat onto that face
+      let top = -2, half = BY;
+      AXES.forEach((ax, k) => { v.m.copy(ax).applyQuaternion(b.q); const dot = v.m.dot(b.n); if (dot > top) { top = dot; v.best.copy(v.m); half = HALF[k]; } });
+      b.half = MathUtils.damp(b.half, half, 12, dt);
       if (b.h === 0 && b.vh === 0) {
-        let top = -2;
-        for (const ax of AXES) { v.m.copy(ax).applyQuaternion(b.q); const dot = v.m.dot(b.n); if (dot > top) { top = dot; v.best.copy(v.m); } }
         v.rot.setFromUnitVectors(v.best, b.n);
         b.q.premultiply(v.rot.slerp(new Quaternion(), Math.exp(-9 * dt)));
       }
@@ -127,21 +161,21 @@ export function Blocks({ at, R, solid }: { at: Vector3; R: number; solid: Vector
     // blocks knock into each other
     for (let i = 0; i < blocks.length; i++) for (let j = i + 1; j < blocks.length; j++) {
       const p = blocks[i], o = blocks[j];
-      const d = p.n.angleTo(o.n) * R, min = (p.s + o.s) * 0.5 * 0.96;
-      if (d >= min || Math.abs(p.h - o.h) > min) continue;
+      const d = p.n.angleTo(o.n) * R, min = REACH * 1.7;
+      if (d >= min || Math.abs(p.h - o.h) > 0.5) continue;
       away(p.n, o.n, v.a); away(o.n, p.n, v.b);
       const push = (min - d) / 2 / R;
       p.n.applyQuaternion(v.rot.setFromAxisAngle(v.axis.crossVectors(p.n, v.a).normalize(), push));
       o.n.applyQuaternion(v.rot.setFromAxisAngle(v.axis.crossVectors(o.n, v.b).normalize(), push));
-      const rel = o.vel.dot(v.a) - p.vel.dot(v.a); // closing speed
-      if (rel < 0) { p.vel.addScaledVector(v.a, rel * 0.45); o.vel.addScaledVector(v.a, -rel * 0.45); }
+      const rel = o.vel.dot(v.a) - p.vel.dot(v.a);
+      if (rel < 0) { p.vel.addScaledVector(v.a, rel * 0.4); o.vel.addScaledVector(v.a, -rel * 0.4); }
     }
     blocks.forEach((b, i) => {
-      const m = meshes.current[i], sh = shadows.current[i];
-      if (m) { m.position.copy(b.n).multiplyScalar(R + b.h + b.s / 2); m.quaternion.copy(b.q); }
+      const g = roots.current[i], sh = shadows.current[i];
+      if (g) { g.position.copy(b.n).multiplyScalar(R + b.h + b.half); g.quaternion.copy(b.q); }
       if (sh) {
         sh.position.copy(b.n).multiplyScalar(R + 0.02); sh.quaternion.setFromUnitVectors(Z, b.n);
-        sh.scale.setScalar(b.s * 1.25 * Math.max(0.4, 1 - b.h * 0.18));
+        sh.scale.setScalar(1.05 * Math.max(0.4, 1 - b.h * 0.2));
       }
     });
   });
@@ -150,8 +184,11 @@ export function Blocks({ at, R, solid }: { at: Vector3; R: number; solid: Vector
     <group>
       {blocks.map((b, i) => (
         <group key={i}>
-          <mesh ref={(el) => { meshes.current[i] = el; }} geometry={box} material={mats[i]} scale={b.s}
-            onClick={(e) => kick(e, i)} onPointerOver={pointer.over} onPointerOut={pointer.out} />
+          <group ref={(el) => { roots.current[i] = el; }} onClick={(e) => kick(e, i)} onPointerOver={pointer.over} onPointerOut={pointer.out}>
+            <mesh geometry={geo} material={stone} />
+            <mesh geometry={plane} material={paints[i]} position={[0, 0, BZ + 0.002]} />
+            <mesh geometry={plane} material={paints[i]} position={[0, 0, -BZ - 0.002]} rotation={[0, Math.PI, 0]} />
+          </group>
           <mesh ref={(el) => { shadows.current[i] = el; }} geometry={shadowGeo} material={shadowMat} raycast={() => null} />
         </group>
       ))}
