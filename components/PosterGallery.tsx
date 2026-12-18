@@ -41,15 +41,14 @@ export default function PosterGallery({ categories, unit = "poster", label = "Po
         <div className="covers">
           {categories.map((c, k) => (
             <button key={c.id} type="button" className="cover" style={{ animationDelay: `${k * 0.06}s` }} onClick={() => openCat(c.id)} aria-label={`Open ${c.name}, ${count(c.items.length)}`}>
-              <span className="cover-stack" aria-hidden>
-                {c.items.slice(0, 3).reverse().map((p, i, arr) => (
-                  <img key={p.src} src={thumb(p.src)} alt="" data-depth={arr.length - 1 - i} loading={k > 3 ? "lazy" : "eager"} decoding="async" />
-                ))}
+              <span className="cover-img" aria-hidden>
+                {c.items[0] && <img src={thumb(c.items[0].src)} alt="" loading={k > 3 ? "lazy" : "eager"} decoding="async" />}
+                <b>{c.items.length}</b>
               </span>
               <span className="cover-text">
                 <strong>{c.name}</strong>
                 <small>{c.note}</small>
-                <em>{count(c.items.length)} · View all →</em>
+                <em>{count(c.items.length)} <i aria-hidden>→</i></em>
               </span>
             </button>
           ))}
