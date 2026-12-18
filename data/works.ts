@@ -1,4 +1,4 @@
-import { categories, full } from "./posters";
+import { brands, categories, full } from "./posters";
 import { reels } from "./motion";
 
 // Every piece of work, as a dog tag on its verse's planet.
@@ -15,7 +15,7 @@ const tagImage = (src: string) => src.replace(/^\/(.*)\.(jpe?g|png)$/i, "/tags/$
 
 export function worksFor(id: string): Work[] {
   if (id === "design")
-    return categories.flatMap((c) =>
+    return [...categories, ...brands].flatMap((c) =>
       c.items.map((p, i) => ({ key: `${c.id}-${i}`, title: p.alt, group: c.name, tag: tagImage(p.src), view: full(p.src) })));
   if (id === "motion")
     return reels.map((r) => ({ key: r.id, title: `${r.client}: ${r.title}`, group: "Motion pieces", tag: r.poster, view: r.poster, video: r.src }));

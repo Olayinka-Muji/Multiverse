@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { full, thumb, type Category } from "@/data/posters";
 
-export default function PosterGallery({ categories }: { categories: Category[] }) {
+export default function PosterGallery({ categories, unit = "poster", label = "Poster categories" }: { categories: Category[]; unit?: string; label?: string }) {
   const [active, setActive] = useState("all");
   const [open, setOpen] = useState<null | { list: { src: string; alt: string }[]; i: number }>(null);
   const touch = useRef(0);
@@ -24,14 +24,14 @@ export default function PosterGallery({ categories }: { categories: Category[] }
 
   return (
     <>
-      <div className="chips" role="group" aria-label="Poster categories">
+      <div className="chips" role="group" aria-label={label}>
         {[{ id: "all", name: "All" }, ...categories].map((c) => (
           <button key={c.id} className="chip" aria-pressed={active === c.id} onClick={() => setActive(c.id)}>{c.name}</button>
         ))}
       </div>
       {shown.map((c) => (
         <section key={c.id + active} className="cat">
-          <h3><span>{c.name}</span><small>{c.note} · {c.items.length} {c.items.length === 1 ? "poster" : "posters"}</small></h3>
+          <h3><span>{c.name}</span><small>{c.note} · {c.items.length} {c.items.length === 1 ? unit : `${unit}s`}</small></h3>
           <div className="masonry">
             {c.items.map((p, i) => (
               <figure key={p.src} style={{ animationDelay: `${i * 0.07}s` }} onClick={() => setOpen({ list: c.items, i })}>

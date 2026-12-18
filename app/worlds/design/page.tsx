@@ -1,10 +1,10 @@
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
-import { categories, thumb } from "@/data/posters";
+import { brands, categories, thumb } from "@/data/posters";
 
 const cards = [
   { title: "The Posters", href: "/worlds/design/posters", tiles: categories.flatMap((c) => c.items.slice(0, 2).map((p) => thumb(p.src))).slice(0, 7) },
-  { title: "The Brand Identity", href: "/worlds/design/brand-identity", tiles: [] as string[] },
+  { title: "The Brand Identity", href: "/worlds/design/brand-identity", tiles: brands.flatMap((c) => c.items.map((p) => thumb(p.src))).slice(0, 7) },
 ];
 
 export default function DesignVerse() {

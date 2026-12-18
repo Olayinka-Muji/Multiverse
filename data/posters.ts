@@ -48,20 +48,6 @@ export const categories: Category[] = [
     items: Array.from({ length: 9 }, (_, i) => ({ src: `/case/${i + 1}.jpg`, alt: `Case file campaign, page ${i + 1} of 9` })),
   },
   {
-    id: "brand-identity",
-    name: "Brand Identity",
-    note: "Rumor: logo, submark, colour, type and application for a streetwear label",
-    items: [
-      "Rumor brand identity: Spread the rumor",
-      "Rumor brand file: logotype, submark, colour and type on one page",
-      "Rumor logo variations: primary, reversed, solid and mono",
-      "Rumor submark: the R cut from the logotype",
-      "Rumor type: Rammetto One over Martian Mono",
-      "Rumor colour: ink, paper, concrete, asphalt and signal yellow",
-      "Rumor in the wild: tee, storefront and outerwear",
-    ].map((alt, i) => ({ src: `/design/rumor-${i + 1}.jpg`, alt })),
-  },
-  {
     id: "event-graphics",
     name: "Event Graphics",
     note: "Posters for parties, summits and gatherings",
@@ -78,5 +64,23 @@ export const categories: Category[] = [
     items: [
       { src: "/design/poster-5.jpg", alt: "2026: Making it small" },
     ],
+  },
+];
+
+// The Brand Identity collection: one entry per brand, shown on its own page (not with the posters).
+export const brands: Category[] = [
+  {
+    id: "rumor",
+    name: "Rumor",
+    note: "Logo, submark, colour, type and application for a streetwear label",
+    items: [
+      "Rumor brand identity: Spread the rumor",
+      "Rumor brand file: logotype, submark, colour and type on one page",
+      "Rumor logo variations: primary, reversed, solid and mono",
+      "Rumor submark: the R cut from the logotype",
+      "Rumor type: Rammetto One over Martian Mono",
+      "Rumor colour: ink, paper, concrete, asphalt and signal yellow",
+      "Rumor in the wild: tee, storefront and outerwear",
+    ].map((alt, i) => ({ src: `/design/rumor-${i + 1}.jpg`, alt })),
   },
 ];
