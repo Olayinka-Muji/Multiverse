@@ -7,7 +7,14 @@ export default function PosterGallery({ categories, unit = "poster", label = "Po
   const [open, setOpen] = useState<null | { list: { src: string; alt: string }[]; i: number }>(null);
   const touch = useRef(0);
   const step = (n: number) => setOpen((o) => (o ? { ...o, i: (o.i + n + o.list.length) % o.list.length } : o));
-  const shown = active === "all" ? categories : categories.filter((c) => c.id === active);
+  const shown = categories.find((c) => c.id === active); // the open category; none = the category previews
+  const top = useRef<HTMLDivElement>(null);
+  const openCat = (id: string) => {
+    setActive(id);
+    // bring the start of the gallery into view when switching
+    requestAnimationFrame(() => top.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+  const count = (n: number) => `${n} ${n === 1 ? unit : `${unit}s`}`;
 
   useEffect(() => {
     if (!open) return;
@@ -24,14 +31,34 @@ export default function PosterGallery({ categories, unit = "poster", label = "Po
 
   return (
     <>
-      <div className="chips" role="group" aria-label={label}>
-        {[{ id: "all", name: "All" }, ...categories].map((c) => (
-          <button key={c.id} className="chip" aria-pressed={active === c.id} onClick={() => setActive(c.id)}>{c.name}</button>
+      <div className="chips" role="group" aria-label={label} ref={top}>
+        {[{ id: "all", name: "All categories" }, ...categories].map((c) => (
+          <button key={c.id} className="chip" aria-pressed={active === c.id} onClick={() => openCat(c.id)}>{c.name}</button>
         ))}
       </div>
-      {shown.map((c) => (
-        <section key={c.id + active} className="cat">
-          <h3><span>{c.name}</span><small>{c.note} · {c.items.length} {c.items.length === 1 ? unit : `${unit}s`}</small></h3>
+      {!shown && (
+        // one preview per category: tap it to see the rest
+        <div className="covers">
+          {categories.map((c, k) => (
+            <button key={c.id} type="button" className="cover" style={{ animationDelay: `${k * 0.06}s` }} onClick={() => openCat(c.id)} aria-label={`Open ${c.name}, ${count(c.items.length)}`}>
+              <span className="cover-stack" aria-hidden>
+                {c.items.slice(0, 3).reverse().map((p, i, arr) => (
+                  <img key={p.src} src={thumb(p.src)} alt="" data-depth={arr.length - 1 - i} loading={k > 3 ? "lazy" : "eager"} decoding="async" />
+                ))}
+              </span>
+              <span className="cover-text">
+                <strong>{c.name}</strong>
+                <small>{c.note}</small>
+                <em>{count(c.items.length)} · View all →</em>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      {shown && [shown].map((c) => (
+        <section key={c.id} className="cat">
+          <button type="button" className="cat-back" onClick={() => openCat("all")}>← All categories</button>
+          <h3><span>{c.name}</span><small>{c.note} · {count(c.items.length)}</small></h3>
           <div className="masonry">
             {c.items.map((p, i) => (
               <figure key={p.src} style={{ animationDelay: `${i * 0.07}s` }} onClick={() => setOpen({ list: c.items, i })}>
@@ -42,7 +69,7 @@ export default function PosterGallery({ categories, unit = "poster", label = "Po
         </section>
       ))}
       {open && (
-        <div className="lightbox" role="dialog" aria-modal="true" aria-label="Poster viewer" onClick={() => setOpen(null)}>
+        <div className="lightbox" role="dialog" aria-modal="true" aria-label="Design viewer" onClick={() => setOpen(null)}>
           <img src={full(open.list[open.i].src)} alt={open.list[open.i].alt}
             onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
             onTouchEnd={(e) => { const d = e.changedTouches[0].clientX - touch.current; if (Math.abs(d) > 40) step(d < 0 ? 1 : -1); }} />
