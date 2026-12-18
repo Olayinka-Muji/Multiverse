@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import gsap from "gsap";
 import { resetView, useViewMoved } from "./view";
 import { worlds } from "@/data/worlds";
+import { galleryFor, worksFor } from "@/data/works";
 
 const Scene = dynamic(() => import("./Scene"), { ssr: false });
 
@@ -26,7 +27,8 @@ export default function Universe() {
   const flight = useRef({ p: 0 });
   const [touch, setTouch] = useState(false);
   const [band, setBand] = useState<null | { top: number; bottom: number }>(null);
-  const [cinema, setCinema] = useState<null | { name: string; out: boolean }>(null);
+  const [cinema, setCinema] = useState<null | { name: string; out: boolean; label: string }>(null);
+  const [choice, setChoice] = useState<string | null>(null); // the verse asking: walk its globe, or open its gallery?
   const [pct, setPct] = useState(0);
   const pathRef = useRef(path);
   pathRef.current = path;
@@ -85,32 +87,48 @@ export default function Universe() {
   useEffect(() => {
     if (!home) return;
     setActive(null);
+    setChoice(null);
     setCinema(null);
     html().remove("cinema");
     const tween = gsap.to(flight.current, { p: 0, duration: still ? 0 : 1.4, ease: "power3.inOut", onComplete: () => setSelected(null) });
     return () => { tween.kill(); };
   }, [home, still]);
 
-  function go(id: string) {
+  // Before going anywhere, ask how: explore the globe, or open the gallery.
+  function choose(id: string) {
     if (selected && home && flight.current.p > 0) return;
-    const url = `/land/${id}`; // land on the planet (the old page is its Gallery view)
+    setActive(id);
+    setChoice(id);
+  }
+
+  function go(id: string, mode: "globe" | "gallery" = "globe") {
+    if (selected && home && flight.current.p > 0) return;
+    setChoice(null);
+    const url = mode === "globe" ? `/land/${id}` : galleryFor(id);
     if (!webgl || still) return router.push(url);
     setSelected(id);
     gsap.to(flight.current, { p: 1, duration: 1.5, ease: "power3.inOut" });
     // Open the page on a timer, so a slow or stalled animation can never block it.
     // Bars close over the zoom, and the page opens once the screen is fully covered.
     html().add("cinema");
-    window.setTimeout(() => { setPct(0); setCinema({ name: worlds.find((w) => w.id === id)!.name, out: false }); }, 800);
+    window.setTimeout(() => { setPct(0); setCinema({ name: worlds.find((w) => w.id === id)!.name, out: false, label: mode === "globe" ? "Landing on" : "Opening the gallery of" }); }, 800);
     window.setTimeout(() => router.push(url), 1750);
     // Last resort: a normal browser load if the page still hasn't changed.
     window.setTimeout(() => { if (window.location.pathname === "/") window.location.assign(url); }, 7000);
   }
 
-  // Touch screens: first tap previews, second tap enters.
+  // Touch screens: first tap previews, second tap asks how to enter.
   function pick(id: string) {
     if (touch && active !== id) setActive(id);
-    else go(id);
+    else choose(id);
   }
+
+  useEffect(() => {
+    if (!choice) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setChoice(null); setActive(null); } };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [choice]);
 
   const shown = worlds.find((w) => w.id === active);
   return (
@@ -139,7 +157,7 @@ export default function Universe() {
               {shown ? (
                 <>
                   <p><strong>{shown.name}</strong><span>{shown.blurb}</span></p>
-                  <button onClick={() => go(shown.id)}>Enter</button>
+                  <button onClick={() => choose(shown.id)}>Enter</button>
                 </>
               ) : moved ? (
                 <>
@@ -152,18 +170,19 @@ export default function Universe() {
             </div>
             <nav aria-label="Verses" className="verses">
               {worlds.map((w) => (
-                <button key={w.id} onClick={() => go(w.id)} onMouseEnter={() => !touch && setActive(w.id)} onMouseLeave={() => !touch && setActive(null)}
+                <button key={w.id} onClick={() => choose(w.id)} onMouseEnter={() => !touch && setActive(w.id)} onMouseLeave={() => !touch && !choice && setActive(null)}
                   onFocus={() => setActive(w.id)} data-on={active === w.id}>{w.name}</button>
               ))}
             </nav>
           </div>
         </div>
       )}
+      {home && choice && <Choice id={choice} onGo={(mode) => go(choice, mode)} onClose={() => { setChoice(null); setActive(null); }} />}
       {cinema && (
         <div className="cinema" data-out={cinema.out} aria-hidden>
           <i className="bar top" /><i className="bar bottom" />
           <div className="reel">
-            <small>Landing on</small>
+            <small>{cinema.label}</small>
             <h2><em>{cinema.name}</em></h2>
             <div className="line"><b style={{ width: `${pct}%` }} /></div>
             <span>{String(pct).padStart(3, "0")}</span>
@@ -171,5 +190,55 @@ export default function Universe() {
         </div>
       )}
     </>
+  );
+}
+
+// How to enter a verse: walk its globe, or open its gallery. Shows a preview of what's there first.
+function Choice({ id, onGo, onClose }: { id: string; onGo: (mode: "globe" | "gallery") => void; onClose: () => void }) {
+  const world = worlds.find((w) => w.id === id)!;
+  const works = worksFor(id);
+  const sections = [...new Set(works.map((w) => w.group))].map((g) => ({ name: g, n: works.filter((w) => w.group === g).length }));
+  // a few from each section, so the preview shows the range
+  const peek = sections.flatMap((s) => works.filter((w) => w.group === s.name).slice(0, 2)).slice(0, 10);
+  return (
+    <div className="choice" role="dialog" aria-modal="true" aria-label={`Enter ${world.name}`} onClick={onClose}>
+      <div className="choice-card" style={{ ["--planet" as string]: world.colour }} onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="choice-x" onClick={onClose} aria-label="Close">×</button>
+        <header>
+          <i className="choice-orb" aria-hidden />
+          <div>
+            <small>{works.length ? `${works.length} ${works.length === 1 ? "piece" : "pieces"} · ${sections.length} ${sections.length === 1 ? "section" : "sections"}` : "Coming soon"}</small>
+            <h2>{world.name}</h2>
+            <p>{world.blurb}</p>
+          </div>
+        </header>
+        {peek.length ? (
+          <div className="choice-peek" aria-label="Preview">
+            <div className="choice-track" style={{ ["--dur" as string]: `${peek.length * 3.2}s` }}>
+              {[0, 1].map((copy) => (
+                <div className="choice-set" key={copy} aria-hidden={copy === 1}>
+                  {peek.map((w) => <img key={w.key} src={w.tag} alt={copy ? "" : w.title} loading="lazy" />)}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <p className="choice-empty">Nothing has landed here yet. The work is still on its way.</p>
+        )}
+        {sections.length > 0 && (
+          <ul className="choice-sections">
+            {sections.map((s) => <li key={s.name}>{s.name} <b>{s.n}</b></li>)}
+          </ul>
+        )}
+        <div className="choice-go">
+          <button type="button" className="globe" onClick={() => onGo("globe")} autoFocus>
+            <strong>Explore the globe</strong><span>Land and walk the planet. Pick up a section&apos;s pack of tags.</span>
+          </button>
+          <button type="button" className="gallery" onClick={() => onGo("gallery")}>
+            <strong>Gallery view</strong><span>See everything laid out on one page.</span>
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
