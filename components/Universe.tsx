@@ -149,7 +149,7 @@ export default function Universe() {
             <nav aria-label="Main">
               <Link href="/about">About me</Link>
               <Link href="/contact">Contact</Link>
-              <Link href="/contact" className="hire">Hire now</Link>
+              <Link href="/hire" className="hire">Hire now</Link>
             </nav>
           </header>
           <div className="dock">

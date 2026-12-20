@@ -1,4 +1,4 @@
-// Everything the Hire me page needs. Change a detail here and the page follows.
+// Details for the Contact and Hire now pages. Change one here and both follow.
 export const contact = {
   available: true,                    // shows the "Available for work" stamp
   whatsapp: "2348146168864",          // country code first, no + or spaces
@@ -8,7 +8,7 @@ export const contact = {
 
 export const services = ["Branding", "Posters", "Motion graphics", "Video", "Script writing", "Creative direction"];
 
-// A few pieces shown under the brief, each linking to where it lives.
+// A few pieces shown beside the brief on Hire now, each linking to where it lives.
 export const proof = [
   { src: "/design/rumor-1.jpg", title: "Rumor brand identity", href: "/worlds/design/brand-identity" },
   { src: "/design/era-1.jpg", title: "The Dynamic Era campaign", href: "/worlds/design/posters" },

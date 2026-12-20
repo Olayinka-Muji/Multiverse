@@ -13,7 +13,7 @@ export default function SiteHeader({ name, text }: { name: string; text?: string
         <Link href="/">Home</Link>
         <a href="/about">About me</a>
         <a href="/contact">Contact</a>
-        <a href="/contact" className="hire">Hire now</a>
+        <a href="/hire" className="hire">Hire now</a>
       </nav>
     </header>
   );

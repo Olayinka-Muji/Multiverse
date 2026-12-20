@@ -623,24 +623,32 @@ html.landed .burst.float { display: none; }
 .brief-send .main { background: #A00000; border-color: #A00000; color: #fff; }
 .brief-send .main:hover { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
 .brief-note { font-size: .88rem; opacity: .75; margin-top: -.6rem; }
-.direct { animation: rise .8s ease .6s both; }
-.direct .stamp { margin: .6rem 0 2.4rem; }
-.direct h2, .proof h2 { font-family: var(--tag), var(--display), sans-serif; font-size: clamp(1.5rem, 2.4vw, 2rem); font-weight: 400; color: var(--red); margin-bottom: 1.1rem; }
-.direct dt { font-size: .88rem; opacity: .7; }
-.direct dd { margin: .15rem 0 1.2rem; font-weight: 500; overflow-wrap: anywhere; }
-.direct dd a { text-decoration: underline; text-underline-offset: 3px; }
-.direct dd a:hover { color: var(--red); }
-.direct dd button { margin-left: .4rem; padding: .15rem .5rem; border: 1px solid currentColor; font-size: .78rem; cursor: pointer; }
-.proof { margin-top: 4rem; }
-.proof > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.2rem; }
+.hire-side { animation: rise .8s ease .6s both; }
+.hire-side .stamp { margin: .6rem 0 2.4rem; }
+.hire-side h2 { font-family: var(--tag), var(--display), sans-serif; font-size: clamp(1.5rem, 2.4vw, 2rem); font-weight: 400; color: var(--red); margin-bottom: 1.1rem; }
+.hire-side > p:last-child { margin-top: 1.8rem; }
+.hire-side > p a { color: var(--red); text-decoration: underline; text-underline-offset: 3px; }
+.proof { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
 .proof a { display: grid; gap: .6rem; align-content: start; font-size: .9rem; font-weight: 500; }
 .proof img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 6px; transition: opacity .3s; }
 .proof a:hover { color: var(--red); } .proof a:hover img { opacity: .85; }
 @media (max-width: 800px) {
-  .hire-page { padding-bottom: 6rem; } .hire-page .vhead { padding: 0; }
+  .hire-page, .contact-page { padding-bottom: 6rem; } .hire-page .vhead, .contact-page .vhead { padding: 0; }
   .hire-grid { grid-template-columns: minmax(0, 1fr); }
-  .proof > div { grid-template-columns: 1fr 1fr; }
   .brief-send button { flex: 1 1 100%; }
 }
 @media (max-width: 480px) { .pair { grid-template-columns: 1fr; } }
-@media (prefers-reduced-motion: reduce) { .brief, .direct { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .brief, .hire-side, .lines li { animation: none; } }
+
+/* contact: two big direct lines, no form */
+.lines { list-style: none; margin: clamp(1.5rem, 6vh, 4rem) 0 0; padding: 0; }
+.lines li { padding: clamp(1.4rem, 3vw, 2.2rem) 0; border-top: 1.5px solid var(--ink); animation: rise .8s ease .4s both; }
+.lines li + li { border-bottom: 1.5px solid var(--ink); animation-delay: .55s; }
+.lines h2 { font-family: var(--tag), var(--display), sans-serif; font-size: clamp(1.3rem, 2vw, 1.7rem); font-weight: 400; color: var(--red); }
+.lines .big { display: block; width: fit-content; max-width: 100%; margin: .5rem 0 .9rem; font-size: clamp(1.25rem, 5vw, 4rem); font-weight: 500; line-height: 1.15; letter-spacing: -.02em; overflow-wrap: anywhere; transition: color .25s; }
+.lines .big:hover { color: var(--red); }
+.copy { padding: .4rem .8rem; border: 1.5px solid currentColor; font-size: .85rem; font-weight: 500; cursor: pointer; transition: background .25s, color .25s; }
+.copy:hover { background: var(--ink); color: var(--on-ink); }
+.to-hire { margin-top: 2.2rem; }
+.to-hire a { color: var(--red); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.contact-page .back { display: block; width: fit-content; }
