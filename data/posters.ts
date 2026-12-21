@@ -83,4 +83,20 @@ export const brands: Category[] = [
       "Rumor in the wild: tee, storefront and outerwear",
     ].map((alt, i) => ({ src: `/design/rumor-${i + 1}.jpg`, alt })),
   },
+  {
+    id: "twinkle-tale",
+    name: "Twinkle Tale",
+    note: "Logo, marks, pattern, colour and application for a craft cocktail bar",
+    items: [
+      "Twinkle Tale brand board: logo, marks, type, colour and application",
+      "Twinkle Tale logo with glass and citrus marks",
+      "Twinkle Tale citrus mark, neon sign and wordmark type",
+      "Twinkle Tale neon sign and hanging sign on the bar's brick front",
+      "Twinkle Tale coaster beside a cocktail",
+      "Twinkle Tale opening poster: We are now in business",
+      "Twinkle Tale pattern: cocktail glass and citrus slice",
+      "Twinkle Tale primary logo on night purple",
+      "Twinkle Tale wordmark on night purple",
+    ].map((alt, i) => ({ src: `/design/twinkle-${i + 1}.jpg`, alt })),
+  },
 ];
